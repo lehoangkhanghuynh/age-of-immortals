@@ -1,6 +1,6 @@
 # Age of Immortals
 
-Game chiến thuật xây thành + chinh phục bản đồ, **online nhiều người chơi**, bối cảnh **tu tiên**, lối chơi tương tự Rise of Kingdoms.
+Game chiến thuật xây thành + chinh phục bản đồ, **online nhiều người chơi**, bối cảnh **tu tiên**.
 
 Vòng lặp cốt lõi: thu tài nguyên → nâng cấp công trình → huấn luyện quân → săn yêu thú / thu thập mỏ → giao dịch ở **Chợ Linh Thú** → mạnh hơn.
 
