@@ -18,8 +18,9 @@ Vòng lặp cốt lõi: thu tài nguyên → nâng cấp công trình → huấn
 | Truy cập DB | **sqlx** (SQL thật + migration trong `server/migrations/`) |
 | Database | PostgreSQL 16 (Docker) |
 | Serialize / config / log | serde, serde_json, dotenvy, tracing, anyhow |
-| Auth (sắp làm) | jsonwebtoken + argon2 |
-| Client | Unity (C#), gọi server qua REST, WebSocket sau |
+| Auth | JWT với `jsonwebtoken`, mật khẩu băm bằng `argon2` |
+| Client | Bevy (Rust), desktop Windows gọi server qua REST |
+| Dashboard dev | HTML/CSS/JavaScript tĩnh, được server phục vụ tại `/` |
 
 ## 3. Cấu trúc repo
 
@@ -29,16 +30,28 @@ age-of-immortals/
 ├── RULES.md
 ├── README.md
 ├── docker-compose.yml
+├── dev-dashboard/
+│   └── index.html             # Dashboard web local để thử API
 ├── server/                    # Server Rust
 │   ├── Cargo.toml
-│   ├── .env                   # DATABASE_URL (không commit)
-│   ├── migrations/            # File .sql theo thứ tự: 0001_..., 0002_...
+│   ├── .env                   # DATABASE_URL, JWT_SECRET (không commit)
+│   ├── migrations/            # File .sql theo thứ tự: 0001_... đến 0004_...
 │   └── src/
-│       └── main.rs            # Hiện tại: khởi động, /health
-└── client/                    # Unity project: AgeOfImmortals
+│       ├── main.rs            # Khởi động server và khai báo routes
+│       ├── auth.rs            # Đăng ký, đăng nhập, xác thực JWT, /api/me
+│       ├── buildings.rs       # Routes công trình
+│       ├── world.rs           # Routes bản đồ, quân và hành quân
+│       ├── market.rs         # Routes Chợ Linh Thú
+│       ├── training.rs        # Routes huấn luyện quân
+│       ├── training_service.rs # Logic huấn luyện quân
+│       └── error.rs           # Lỗi API
+└── client/
+    └── AgeOfImmortals/        # Bevy desktop client với giao diện game 2D thử nghiệm
+        ├── Cargo.toml
+        └── src/               # api, models, ui
 ```
 
-Khi code lớn lên, tách `main.rs` thành các module: `config`, `error`, `auth`, `routes/`, `services/`, `models/`. Mỗi lần tách phải giữ `cargo run` chạy được.
+Server tách routes, services và models theo trách nhiệm; Bevy client tách API, models và UI theo module. Chạy server từ `server/`, chạy client từ `client/AgeOfImmortals/`; mỗi phần có manifest Cargo riêng.
 
 ## 4. Lệnh thường dùng
 
@@ -51,7 +64,7 @@ cargo fmt                     # format
 cargo clippy                  # kiểm tra
 ```
 
-Database dev: `immortals` / user `immortals` / password `immortals`. `DATABASE_URL` đặt trong `server/.env`.
+Database dev: `immortals` / user `immortals` / password `immortals`. `DATABASE_URL` và `JWT_SECRET` đặt trong `server/.env`. `JWT_SECRET` phải dài ít nhất 32 ký tự.
 
 ## 5. Thiết kế game (MVP)
 
@@ -71,6 +84,8 @@ Tinh thể là một loại quặng (nằm trong bảng `resources`, `rate_per_h
 
 Tông Môn Đại Điện (Town Hall), Linh Điền, Linh Mộc Viên, Thiết Quặng Trường, Kiếm Các, Pháp Các, Thể Tu Đường, Tàng Bảo Các (kho), Giao Dịch Phường (mở Chợ Linh Thú). Cấp tối đa MVP: 10. Chi phí nâng cấp dùng **nhiều loại tài nguyên**: cấp thấp dùng tài nguyên cơ bản, cấp cao mới đòi quặng, linh thạch, tinh thể.
 
+Chi phí và thời gian nâng cấp MVP được cấu hình trong `server/src/game_balance.rs`. Với cấp đích `n`: `LINH_COC = 25n²`, `LINH_MOC = 20n²`; từ cấp 5 thêm `QUANG_THIET = 50(n−4)²`, từ cấp 7 thêm `LINH_THACH = 25(n−6)²`, từ cấp 9 thêm `TINH_THE = 10(n−8)²`. Thời gian nâng cấp là `30n²` giây. Khi bắt đầu, cấp được chuyển sang cấp đích và `upgrade_finish_at` đánh dấu thời điểm hoàn tất; không thể bắt đầu lần nâng cấp tiếp theo trước thời điểm đó.
+
 ### Quân đội
 
 Vòng khắc chế: **Kiếm tu → Pháp tu → Thể tu → Kiếm tu**. Sát thương ×1.5 khi khắc, ×0.75 khi bị khắc.
@@ -82,6 +97,8 @@ Lưới 200×200. Mỗi ô: trống, thành người chơi, mỏ tài nguyên, h
 ### Hành quân
 
 Server tính `arrive_at = now + khoảng cách / tốc độ chậm nhất`. Lưu `arrive_at`, `return_at` trong DB.
+
+MVP có API xem quân/bản đồ, gửi hành quân thu thập hoặc săn, nhận kết quả khi quân trở về, và huấn luyện quân. Mỗi thành bắt đầu với 20 quân mỗi loại; mỏ được trừ trữ lượng khi gửi quân, phần thưởng được cộng vào tài nguyên khi nhận kết quả. Huấn luyện tối đa 100 quân mỗi đợt; mỗi quân tốn 10 `LINH_COC` + 5 `LINH_MOC`, mất 10 giây. Mỗi thành chỉ có một đợt huấn luyện chưa nhận; khi hoàn tất, người chơi nhận quân qua API. Quân không bị tiêu hao.
 
 ### Chợ Linh Thú
 
@@ -104,11 +121,14 @@ Server tính `arrive_at = now + khoảng cách / tốc độ chậm nhất`. Lư
 - [x] Thiết kế game MVP
 - [x] Dựng môi trường: Rust + PostgreSQL (Docker)
 - [x] Migration tạo bảng, endpoint `/health`
-- [ ] Đăng ký / đăng nhập (JWT); đăng ký xong tự tạo thành phố + 5 dòng tài nguyên
-- [ ] API thành phố, nâng cấp công trình
-- [ ] Chợ Linh Thú
-- [ ] Săn yêu thú + hành quân
-- [ ] Unity client gọi API
+- [x] Đăng ký / đăng nhập (JWT); đăng ký xong tự tạo thành phố, 5 dòng tài nguyên và Tông Môn Đại Điện cấp 1
+- [x] API xem thông tin người chơi, thành phố và tài nguyên (`GET /api/me`)
+- [x] API xem và nâng cấp công trình (`GET /api/buildings`, `POST /api/buildings/{building_id}/upgrade`)
+- [x] Dashboard web local để đăng nhập, xem dữ liệu và thử nâng cấp công trình
+- [x] API và dashboard cho quân đội, bản đồ, thu thập mỏ, săn yêu thú và nhận kết quả hành quân
+- [x] API huấn luyện quân: chi phí, thời gian, hàng đợi theo thành và nhận quân sau khi hoàn tất
+- [x] API và dashboard Chợ Linh Thú: đăng/hủy tin, mua trọn tin, phí 5% bị hủy và ghi log
+- [x] Bevy client desktop: đăng nhập, nâng cấp công trình, điều quân/nhận thưởng, huấn luyện và giao dịch; giao diện 2D prototype phong cách tiên hiệp cho thành trì và bản đồ lân cận
 
 Cập nhật danh sách này khi hoàn thành mỗi mục.
 

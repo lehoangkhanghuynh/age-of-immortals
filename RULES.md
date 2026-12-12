@@ -21,7 +21,6 @@
 | Bảng / cột DB | snake_case, bảng số nhiều | `market_listings`, `last_updated` |
 | Mã tài nguyên (giá trị trong DB) | UPPER_SNAKE_CASE | `LINH_THACH` |
 | Endpoint REST | kebab-case, số nhiều | `/api/buildings/{id}/upgrade` |
-| Class C# (Unity) | PascalCase | `CityController` |
 
 Tên tiếng Việt chỉ dùng cho **tên hiển thị trong game** và mã tài nguyên (`LINH_COC`...). Code, tên biến, tên hàm dùng tiếng Anh nhất quán; comment giải thích logic game có thể viết tiếng Việt.
 
@@ -41,12 +40,12 @@ Tên tiếng Việt chỉ dùng cho **tên hiển thị trong game** và mã tà
 12. Viết test cho logic kinh tế (tính tài nguyên, mua bán, phí). Đây là chỗ dễ lỗi và dễ bị khai thác nhất.
 13. Trước khi commit phải chạy `cargo fmt` và `cargo clippy`, không để warning mới.
 
-## 4. Luật code client (Unity)
+## 4. Luật code client (Bevy / Rust)
 
 1. Client **chỉ hiển thị và gửi yêu cầu**, không tự tính tài nguyên làm kết quả cuối. Hiển thị đếm ngược/dự đoán là được, nhưng dữ liệu thật lấy từ server.
-2. Gọi API bất đồng bộ, không chặn main thread. Luôn xử lý lỗi mạng và hiển thị thông báo.
-3. Tách code gọi API (`Api/`), dữ liệu (`Models/`), giao diện (`UI/`) thành thư mục riêng.
-4. Không hard-code URL server, đặt trong một file cấu hình.
+2. Gọi API bất đồng bộ hoặc qua worker, không chặn Bevy main thread. Luôn xử lý lỗi mạng và hiển thị thông báo.
+3. Tách code gọi API, models và UI theo module/trách nhiệm trong `client/`.
+4. Không hard-code URL server trong logic; giá trị mặc định và cấu hình URL phải nằm riêng, cho phép đổi endpoint.
 
 ## 5. Bảo mật
 
@@ -71,8 +70,8 @@ Tên tiếng Việt chỉ dùng cho **tên hiển thị trong game** và mã tà
 
 ## 8. Checklist trước khi coi một việc là xong
 
-- [ ] `cargo build` và `cargo test` thành công (Unity không báo lỗi nếu có đụng client)
-- [ ] `cargo fmt` và `cargo clippy` sạch
+- [ ] Server: `cargo build`, `cargo test`, `cargo fmt`, `cargo clippy` sạch
+- [ ] Bevy client: `cargo check` thành công nếu có đụng client
 - [ ] Đã chạy thử luồng chính và ít nhất một trường hợp lỗi (thiếu tài nguyên, sai quyền...)
 - [ ] Không có bí mật nào bị commit
 - [ ] Đã cập nhật mục "Trạng thái hiện tại" trong `CLAUDE.md`

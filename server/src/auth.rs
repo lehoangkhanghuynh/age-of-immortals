@@ -1,21 +1,25 @@
 use argon2::{
-    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
 };
 use axum::{
-    extract::State,
-    http::{header::AUTHORIZATION, HeaderMap, StatusCode},
     Json,
+    extract::State,
+    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
 };
-use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
+use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::{error::AppError, AppState};
+use crate::{
+    AppState,
+    army::UnitType,
+    error::AppError,
+    game_balance::{INITIAL_ARMY_COUNT, MAP_SIZE},
+};
 
 const TOKEN_TTL_SECS: u64 = 7 * 24 * 3600;
-const MAP_SIZE: i32 = 200;
 
 // (loại, số lượng ban đầu, sản lượng/giờ)
 const START_RESOURCES: [(&str, f64, f64); 5] = [
@@ -41,7 +45,10 @@ struct Claims {
 fn validate(c: &Credentials) -> Result<(), AppError> {
     let name_len = c.username.chars().count();
     if !(3..=20).contains(&name_len)
-        || !c.username.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+        || !c
+            .username
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
     {
         return Err(AppError::BadRequest(
             "Tên đăng nhập 3-20 ký tự, chỉ gồm chữ, số và dấu gạch dưới".into(),
@@ -64,7 +71,11 @@ fn hash_password(password: &str) -> Result<String, AppError> {
 
 fn verify_password(password: &str, hash: &str) -> bool {
     PasswordHash::new(hash)
-        .map(|h| Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
+        .map(|h| {
+            Argon2::default()
+                .verify_password(password.as_bytes(), &h)
+                .is_ok()
+        })
         .unwrap_or(false)
 }
 
@@ -168,6 +179,18 @@ pub async fn register(
         .bind(city_id)
         .execute(&mut *tx)
         .await?;
+
+    for unit_type in UnitType::ALL {
+        sqlx::query(
+            "INSERT INTO army_units (city_id, unit_type, available_count)
+             VALUES ($1, $2, $3)",
+        )
+        .bind(city_id)
+        .bind(unit_type.as_str())
+        .bind(INITIAL_ARMY_COUNT)
+        .execute(&mut *tx)
+        .await?;
+    }
 
     tx.commit().await?;
 
