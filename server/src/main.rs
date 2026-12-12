@@ -1,10 +1,18 @@
-use axum::{extract::State, routing::get, Json, Router};
+mod auth;
+mod error;
+
+use axum::{
+    extract::State,
+    routing::{get, post},
+    Json, Router,
+};
 use serde_json::{json, Value};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
 #[derive(Clone)]
-struct AppState {
-    db: PgPool,
+pub struct AppState {
+    pub db: PgPool,
+    pub jwt_secret: String,
 }
 
 #[tokio::main]
@@ -13,6 +21,9 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
     let database_url = std::env::var("DATABASE_URL")?;
+    let jwt_secret = std::env::var("JWT_SECRET")?;
+    anyhow::ensure!(jwt_secret.len() >= 32, "JWT_SECRET phải dài ít nhất 32 ký tự");
+
     let db = PgPoolOptions::new()
         .max_connections(10)
         .connect(&database_url)
@@ -22,7 +33,10 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/health", get(health))
-        .with_state(AppState { db });
+        .route("/api/auth/register", post(auth::register))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/me", get(auth::me))
+        .with_state(AppState { db, jwt_secret });
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await?;
     tracing::info!("Age of Immortals server chạy ở cổng 8080");
