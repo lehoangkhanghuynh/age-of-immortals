@@ -57,7 +57,10 @@ age-of-immortals/
 │   │   ├── 0001_init.sql      # Tạo bảng nền tảng
 │   │   ├── 0002_world_expeditions.sql
 │   │   ├── 0003_market_transactions.sql
-│   │   └── 0004_army_training.sql
+│   │   ├── 0004_army_training.sql
+│   │   ├── 0005_research_and_training_halls.sql
+│   │   ├── 0006_companions_inventory_chat.sql
+│   │   └── 0007_mining_hospital_mail.sql
 │   └── src/
 │       ├── main.rs            # Khởi động server, khai báo routes
 │       ├── auth.rs            # Đăng ký, đăng nhập, xác thực JWT, /api/me
@@ -66,6 +69,8 @@ age-of-immortals/
 │       ├── market.rs          # Routes Chợ Linh Thú
 │       ├── training.rs        # Routes huấn luyện quân
 │       ├── training_service.rs # Logic huấn luyện quân
+│       ├── research.rs        # Routes nghiên cứu
+│       ├── research_service.rs # Logic nghiên cứu
 │       └── error.rs           # Lỗi API
 └── client/
     └── AgeOfImmortals/        # Bevy desktop client với giao diện game 2D thử nghiệm
@@ -135,7 +140,7 @@ cd client/AgeOfImmortals
 cargo run
 ```
 
-Nhập API URL (mặc định `http://localhost:8080`) trong cửa sổ Bevy. Sau khi đăng nhập, client hiển thị giao diện 2D phong cách tiên hiệp, cảnh thành và bản đồ lân cận bằng hình vẽ vector/isometric tạo trực tiếp trong game. Đây vẫn là đồ họa prototype, chưa dùng sprite hoàn chỉnh; các tính năng chưa có hình ảnh riêng có thể tiếp tục dùng phần hiển thị tạm. Client hỗ trợ đăng ký/đăng nhập và các thao tác nâng cấp, hành quân, huấn luyện, giao dịch qua API; yêu cầu HTTP chạy trên worker riêng và token chỉ được giữ trong bộ nhớ. Xem thêm [client/AgeOfImmortals/README.md](./client/AgeOfImmortals/README.md).
+Nhập API URL (mặc định `http://localhost:8080`) trong cửa sổ Bevy. Sau khi đăng nhập, client hiển thị giao diện 2D phong cách tiên hiệp, cảnh thành và bản đồ lân cận bằng hình vẽ vector/isometric tạo trực tiếp trong game. Bấm Kiếm Các, Pháp Các hoặc Thể Tu Đường để mở nơi chỉ huấn luyện đúng loại quân tương ứng; server cũng xác thực nhà và loại quân. Bấm Tàng Kinh Các để mở bảng nghiên cứu, Bệnh Viện để xem quân bị thương, hoặc nút thư ở góc dưới bên phải để mở Hộp Thư. Nút quả địa cầu ở góc dưới bên phải cảnh thành để xem bản đồ thế giới; nút hình thành ở cùng vị trí trên bản đồ sẽ đưa bạn về thành. Đây vẫn là đồ họa prototype, chưa dùng sprite hoàn chỉnh. Client hỗ trợ đăng ký/đăng nhập và các thao tác nâng cấp, hành quân, huấn luyện, nghiên cứu, giao dịch qua API; yêu cầu HTTP chạy trên worker riêng và token chỉ được giữ trong bộ nhớ. Xem thêm [client/AgeOfImmortals/README.md](./client/AgeOfImmortals/README.md).
 
 ### Lệnh thường dùng
 
@@ -157,7 +162,7 @@ Nhập API URL (mặc định `http://localhost:8080`) trong cửa sổ Bevy. Sa
 |---|---|---|
 | GET | `/` | Dashboard web local để quản lý/thử API |
 | GET | `/health` | Kiểm tra server và kết nối database; không cần JWT |
-| POST | `/api/auth/register` | Tạo tài khoản, thành phố, tài nguyên ban đầu và Tông Môn Đại Điện cấp 1 |
+| POST | `/api/auth/register` | Tạo tài khoản, thành phố, tài nguyên ban đầu và công trình khởi đầu |
 | POST | `/api/auth/login` | Đăng nhập, trả về JWT |
 | GET | `/api/me` | Trả về tài khoản, thành phố và tài nguyên; cần `Authorization: Bearer <token>` |
 | GET | `/api/buildings` | Liệt kê công trình của người chơi; cần JWT |
@@ -172,10 +177,30 @@ Nhập API URL (mặc định `http://localhost:8080`) trong cửa sổ Bevy. Sa
 | POST | `/api/market/listings/{listing_id}/buy` | Mua trọn tin đăng; cần JWT |
 | POST | `/api/market/listings/{listing_id}/cancel` | Hủy tin của mình và hoàn hàng ký gửi; cần JWT |
 | GET | `/api/training` | Liệt kê các đợt huấn luyện của người chơi; cần JWT |
-| POST | `/api/training` | Bắt đầu huấn luyện quân; cần JWT |
+| POST | `/api/training` | Bắt đầu huấn luyện tại nhà tương ứng (`building_id`, `unit_type`, `unit_count`); cần JWT |
 | POST | `/api/training/{training_id}/claim` | Nhận quân sau khi huấn luyện hoàn tất; cần JWT |
+| GET | `/api/research` | Xem cấp nghiên cứu và hàng đợi; cần JWT |
+| POST | `/api/research` | Bắt đầu nâng cấp một nhánh nghiên cứu; cần JWT |
+| POST | `/api/research/{research_id}/claim` | Nhận nghiên cứu hoàn tất; cần JWT |
+| GET | `/api/heroes` | Xem tướng trong thành; cần JWT |
+| POST | `/api/heroes/recruit` | Chiêu mộ tướng tại Tòa Chiêu Mộ; cần JWT |
+| GET | `/api/spirit-beasts` | Xem linh thú trong thành; cần JWT |
+| GET | `/api/inventory` | Xem tài nguyên, vật phẩm, tướng và linh thú; cần JWT |
+| GET | `/api/chat` | Xem 100 tin nhắn toàn server gần nhất; cần JWT |
+| POST | `/api/chat` | Gửi tin nhắn toàn server (1–300 ký tự); cần JWT |
+| GET | `/api/mail` | Xem thư, trạng thái quân bị thương và ticket CSKH; cần JWT |
+| POST | `/api/mail/{mail_id}/read` | Đánh dấu thư đã đọc; cần JWT |
+| POST | `/api/mail/support` | Tạo ticket hỗ trợ CSKH; cần JWT |
 
-Đăng ký và đăng nhập nhận JSON gồm `username` (3–20 ký tự, chỉ chữ/số/dấu gạch dưới) và `password` (8–128 ký tự). Dashboard ở `/` là giao diện phát triển local. Bevy client hỗ trợ đăng nhập và các thao tác chính qua API; mọi yêu cầu thay đổi dữ liệu đều được máy chủ xác thực và xử lý.
+Đăng ký và đăng nhập nhận JSON gồm `username` (3–20 ký tự, chỉ chữ/số/dấu gạch dưới) và `password` (8–128 ký tự). Dashboard ở `/` là giao diện phát triển local. Bevy client hỗ trợ đăng nhập, hành quân kèm tướng/linh thú, chiêu mộ, túi trữ vật và chat; mọi yêu cầu thay đổi dữ liệu đều được máy chủ xác thực và xử lý.
+
+Tướng chiêu mộ tại Tòa Chiêu Mộ với giá 100 `LINH_THACH` (tối đa 10 mỗi thành). Thắng săn yêu thú sẽ thu phục một Linh thú cùng cấp/hệ và nhận một Yêu đan. Tướng và Linh thú có thể theo một hành quân mỗi lần. Chat dùng REST polling khi cửa sổ chat mở, giới hạn 300 ký tự và giữ 100 tin mới nhất.
+
+### Đào mỏ, thương tích và Hộp Thư
+
+Mỏ có cấp 1–10. Máy chủ tự lấy lượng tối đa theo sức chứa đội quân và tính thời gian đào `ceil(số lượng × 60 / (tổng số lính × 100 × cấp mỏ))`, tối thiểu 10 giây. Khi săn thắng, 10% quân bị thương; khi thua, 30%. Quân không chết vĩnh viễn và tự hồi sau 10 phút; mỗi cấp Bệnh Viện giảm thời gian hồi 5%. Hồi phục được xử lý khi xem quân hoặc bắt đầu hành quân.
+
+Nút thư ở góc dưới bên phải mở Hộp Thư với các danh mục Hệ Thống, Chiến Tích, Thông Báo và Hỗ trợ CSKH. Báo cáo hành quân và thư hệ thống được lưu trong hộp thư; biểu mẫu hỗ trợ tạo ticket để nhân viên CSKH xử lý. MVP chưa có giao diện nhân viên phản hồi ticket.
 
 ### Cân bằng nâng cấp công trình MVP
 
@@ -202,7 +227,16 @@ Server khóa quân và mục tiêu trong transaction, trừ quân/trữ lượng
 
 ### Huấn luyện quân MVP
 
-Mỗi đợt huấn luyện gồm 1–100 quân cùng loại. Mỗi quân tốn 10 `LINH_COC` và 5 `LINH_MOC`, thời gian là 10 giây mỗi quân. Một thành chỉ có một đợt chưa nhận kết quả tại một thời điểm. Server trừ đủ tài nguyên trong transaction lúc bắt đầu; sau khi `finish_at` đến, người chơi gọi API nhận quân. Hằng số cân bằng nằm trong `server/src/game_balance.rs`. MVP chưa có tổn thất quân.
+Mỗi đợt huấn luyện gồm 1–100 quân cùng loại. Kiếm Các chỉ huấn luyện Kiếm tu, Pháp Các chỉ huấn luyện Pháp tu, Thể Tu Đường chỉ huấn luyện Thể tu; server yêu cầu `building_id` và từ chối nếu nhà không thuộc thành hoặc không khớp loại quân. Mỗi quân tốn 10 `LINH_COC` và 5 `LINH_MOC`, thời gian là 10 giây mỗi quân. Một thành chỉ có một đợt chưa nhận kết quả tại một thời điểm. Server trừ đủ tài nguyên trong transaction lúc bắt đầu; sau khi `finish_at` đến, người chơi gọi API nhận quân. Hằng số cân bằng nằm trong `server/src/game_balance.rs`. MVP chưa có tổn thất quân.
+
+### Nghiên cứu MVP
+
+Tàng Kinh Các mở hai nhánh nghiên cứu, mỗi thành chỉ có một nghiên cứu đang chờ nhận:
+
+- **Khai Thác:** mỗi cấp tăng 5% sức chứa thu thập mỗi quân, tối đa +50%.
+- **Cường Binh:** mỗi cấp tăng 5% sức mạnh quân khi săn yêu thú, tối đa +50%.
+
+Nghiên cứu bắt đầu ở cấp 0, tối đa cấp 10. Cấp đích `n` dùng cùng công thức chi phí công trình (`LINH_COC = 25n²`, `LINH_MOC = 20n²`, thêm tài nguyên cao cấp theo các mốc cấp 5/7/9) và thời gian `30n²` giây. Server kiểm tra và trừ đủ tài nguyên trong transaction; hiệu ứng chỉ có hiệu lực sau khi nhận nghiên cứu hoàn tất. Cân bằng được cấu hình trong `server/src/game_balance.rs`.
 
 ### Chợ Linh Thú MVP
 
@@ -230,9 +264,15 @@ Khi đăng bán, server khóa tài nguyên và trừ số hàng khỏi kho ngay 
 | `buildings` | Công trình, cấp độ, thời điểm nâng cấp xong |
 | `army_units` | Số quân khả dụng theo thành và loại quân |
 | `army_training` | Các đợt huấn luyện, thời gian hoàn tất và trạng thái nhận quân |
+| `city_research` | Cấp từng nhánh nghiên cứu theo thành |
+| `research_queue` | Nghiên cứu đang tiến hành và lịch sử nhận kết quả |
 | `map_nodes` | Mỏ/yêu thú trên bản đồ, trữ lượng và thời điểm hồi phục |
 | `expeditions` | Nhiệm vụ, thời gian hành quân và kết quả |
 | `expedition_units` | Quân tham gia từng nhiệm vụ |
+| `city_heroes` | Tướng thuộc từng thành |
+| `city_spirit_beasts` | Linh thú đã thu phục |
+| `inventory_items` | Vật phẩm có thể xếp chồng trong túi |
+| `global_chat_messages` | 100 tin chat toàn server gần nhất |
 | `market_listings` | Tin đăng bán ở Chợ Linh Thú |
 | `market_transactions` | Lịch sử giao dịch, tổng tiền và phí bị hủy |
 
@@ -268,8 +308,10 @@ Khi đăng bán, server khóa tài nguyên và trừ số hàng khỏi kho ngay 
 - [x] Dashboard web local để quản lý và thử API
 - [x] Quân đội, bản đồ gần thành, thu thập mỏ và săn yêu thú
 - [x] API huấn luyện quân theo lô và nhận quân sau khi hoàn tất
+- [x] Ba nhà huấn luyện theo loại quân và nghiên cứu Khai Thác/Cường Binh có hiệu ứng server
 - [x] Chợ Linh Thú: đăng/hủy tin, mua trọn tin, phí 5% và log giao dịch
 - [x] Bevy client desktop: đăng nhập, thao tác nâng cấp/hành quân/huấn luyện/chợ và giao diện prototype phong cách tiên hiệp
+- [x] Tướng, Linh thú, Túi trữ vật và chat toàn server; gán đồng hành khi gửi hành quân
 
 ---
 

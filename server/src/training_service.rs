@@ -13,8 +13,27 @@ use crate::{
 
 #[derive(Deserialize)]
 pub struct StartTrainingRequest {
+    pub building_id: i64,
     pub unit_type: UnitType,
     pub unit_count: i32,
+}
+
+fn required_hall_type(unit_type: UnitType) -> &'static str {
+    match unit_type {
+        UnitType::Sword => "SWORD_HALL",
+        UnitType::Spell => "SPELL_HALL",
+        UnitType::Body => "BODY_HALL",
+    }
+}
+
+fn validate_hall_type(unit_type: UnitType, building_type: &str) -> Result<(), AppError> {
+    if building_type == required_hall_type(unit_type) {
+        Ok(())
+    } else {
+        Err(AppError::BadRequest(
+            "Loại quân không tương ứng với nhà huấn luyện đã chọn".into(),
+        ))
+    }
 }
 
 fn validate_affordability(
@@ -52,6 +71,21 @@ pub async fn start(
         .fetch_optional(&mut *tx)
         .await?;
     let (city_id,) = city.ok_or_else(|| AppError::NotFound("Thành không tồn tại".into()))?;
+
+    let training_hall: Option<(String,)> = query_as(
+        "SELECT b.type
+         FROM buildings b
+         JOIN cities c ON c.id = b.city_id
+         WHERE b.id = $1 AND b.city_id = $2 AND c.player_id = $3",
+    )
+    .bind(request.building_id)
+    .bind(city_id)
+    .bind(player_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (building_type,) =
+        training_hall.ok_or_else(|| AppError::NotFound("Nhà huấn luyện không tồn tại".into()))?;
+    validate_hall_type(request.unit_type, &building_type)?;
 
     let active_training: Option<(i64,)> = query_as(
         "SELECT id
@@ -282,5 +316,13 @@ mod tests {
 
         assert!(validate_affordability(&costs, &sufficient).is_ok());
         assert!(validate_affordability(&costs, &missing_one).is_err());
+    }
+
+    #[test]
+    fn each_training_hall_only_accepts_its_unit_type() {
+        assert!(validate_hall_type(UnitType::Sword, "SWORD_HALL").is_ok());
+        assert!(validate_hall_type(UnitType::Spell, "SPELL_HALL").is_ok());
+        assert!(validate_hall_type(UnitType::Body, "BODY_HALL").is_ok());
+        assert!(validate_hall_type(UnitType::Spell, "BODY_HALL").is_err());
     }
 }

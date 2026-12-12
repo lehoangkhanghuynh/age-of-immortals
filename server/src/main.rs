@@ -1,12 +1,21 @@
 mod army;
+mod army_service;
 mod auth;
 mod building_service;
 mod buildings;
+mod chat;
+mod chat_service;
+mod companion_service;
+mod companions;
 mod error;
 mod expedition_service;
 mod game_balance;
+mod mailbox;
+mod mailbox_service;
 mod market;
 mod market_service;
+mod research;
+mod research_service;
 mod training;
 mod training_service;
 mod world;
@@ -62,6 +71,14 @@ async fn main() -> anyhow::Result<()> {
             "/api/buildings/{building_id}/upgrade",
             post(buildings::upgrade),
         )
+        .route("/api/heroes", get(companions::list_heroes))
+        .route("/api/heroes/recruit", post(companions::recruit_hero))
+        .route("/api/spirit-beasts", get(companions::list_spirit_beasts))
+        .route("/api/inventory", get(companions::inventory))
+        .route("/api/chat", get(chat::list).post(chat::send))
+        .route("/api/mail", get(mailbox::list))
+        .route("/api/mail/support", post(mailbox::create_support_ticket))
+        .route("/api/mail/{mail_id}/read", post(mailbox::mark_as_read))
         .route("/api/armies", get(world::armies))
         .route("/api/map", get(world::map))
         .route(
@@ -81,6 +98,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/market/listings/{listing_id}/buy", post(market::buy))
         .route("/api/training", get(training::list).post(training::start))
         .route("/api/training/{training_id}/claim", post(training::claim))
+        .route("/api/research", get(research::list).post(research::start))
+        .route("/api/research/{research_id}/claim", post(research::claim))
         .with_state(AppState { db, jwt_secret });
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await?;

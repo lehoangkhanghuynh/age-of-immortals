@@ -4,6 +4,7 @@ use sqlx::{PgPool, query_as};
 use crate::{
     AppState,
     army::UnitType,
+    army_service::{hospital_level_for_player, recover_ready_wounds},
     error::AppError,
     game_balance::{
         BEAST_NODE_OFFSET, MAP_NODE_LIST_LIMIT, MAP_NODE_SPACING, MAP_SIZE, MAP_VIEW_RADIUS,
@@ -35,15 +36,17 @@ pub async fn seed_world_nodes(db: &PgPool) -> Result<(), sqlx::Error> {
             } else {
                 "LINH_THACH"
             };
+            let level = 1 + ((x / MAP_NODE_SPACING + y / MAP_NODE_SPACING) % 10);
             sqlx::query(
                 "INSERT INTO map_nodes
-                    (x, y, node_type, resource_type, amount, max_amount, regen_per_hour)
-                 VALUES ($1, $2, 'MINE', $3, $4, $4, $5)
+                    (x, y, node_type, resource_type, level, amount, max_amount, regen_per_hour)
+                 VALUES ($1, $2, 'MINE', $3, $4, $5, $5, $6)
                  ON CONFLICT (x, y) DO NOTHING",
             )
             .bind(x)
             .bind(y)
             .bind(resource_type)
+            .bind(level)
             .bind(MINE_CAPACITY)
             .bind(MINE_REGEN_PER_HOUR)
             .execute(&mut *tx)
@@ -74,16 +77,35 @@ pub async fn seed_world_nodes(db: &PgPool) -> Result<(), sqlx::Error> {
 }
 
 pub async fn list_armies(state: &AppState, player_id: i64) -> Result<Value, AppError> {
+    let city_id: Option<(i64,)> = query_as("SELECT id FROM cities WHERE player_id = $1")
+        .bind(player_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let (city_id,) = city_id.ok_or_else(|| AppError::NotFound("Thành không tồn tại".into()))?;
+
+    let mut tx = state.db.begin().await?;
+    recover_ready_wounds(&mut tx, city_id).await?;
+    tx.commit().await?;
+
     let rows: Vec<(String, i32)> = query_as(
         "SELECT a.unit_type, a.available_count
          FROM army_units a
-         JOIN cities c ON c.id = a.city_id
-         WHERE c.player_id = $1
+         WHERE a.city_id = $1
          ORDER BY a.unit_type",
     )
-    .bind(player_id)
+    .bind(city_id)
     .fetch_all(&state.db)
     .await?;
+    let wounded: Vec<(String, i32, String)> = query_as(
+        "SELECT unit_type, unit_count, recover_at::text
+         FROM wounded_units
+         WHERE city_id = $1 AND recover_at > now()
+         ORDER BY recover_at, id",
+    )
+    .bind(city_id)
+    .fetch_all(&state.db)
+    .await?;
+    let hospital_level = hospital_level_for_player(state, player_id).await?;
 
     let units: Vec<Value> = rows
         .into_iter()
@@ -100,8 +122,30 @@ pub async fn list_armies(state: &AppState, player_id: i64) -> Result<Value, AppE
             }))
         })
         .collect::<Result<_, AppError>>()?;
+    let wounded_units: Vec<Value> = wounded
+        .into_iter()
+        .map(|(code, count, recover_at)| {
+            let unit_type = UnitType::from_code(&code).ok_or_else(|| {
+                AppError::Internal(anyhow::anyhow!(
+                    "loại quân không hợp lệ trong wounded_units: {code}"
+                ))
+            })?;
+            Ok(json!({
+                "type": unit_type.as_str(),
+                "display_name": unit_type.display_name(),
+                "wounded_count": count,
+                "recover_at": recover_at
+            }))
+        })
+        .collect::<Result<_, AppError>>()?;
 
-    Ok(json!({ "units": units }))
+    Ok(json!({
+        "units": units,
+        "wounded_units": wounded_units,
+        "hospital": {
+            "level": hospital_level
+        }
+    }))
 }
 
 pub async fn list_nearby_nodes(state: &AppState, player_id: i64) -> Result<Value, AppError> {
