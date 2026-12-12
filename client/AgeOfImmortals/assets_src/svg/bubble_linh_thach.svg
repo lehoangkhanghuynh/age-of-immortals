@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 84" width="72" height="84"><defs>
+<filter id="blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="blur6" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="glowJade"><stop offset="0" stop-color="#7dffd8" stop-opacity=".9"/><stop offset="1" stop-color="#7dffd8" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowBlue"><stop offset="0" stop-color="#7fc8ff" stop-opacity=".95"/><stop offset="1" stop-color="#7fc8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowPink"><stop offset="0" stop-color="#ff9be6" stop-opacity=".95"/><stop offset="1" stop-color="#ff9be6" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowGold"><stop offset="0" stop-color="#ffe28a" stop-opacity=".95"/><stop offset="1" stop-color="#ffe28a" stop-opacity="0"/></radialGradient>
+<linearGradient id="gGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd87a"/><stop offset="1" stop-color="#5bb55a"/></linearGradient>
+<linearGradient id="gPath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d0"/><stop offset="1" stop-color="#cdbf9f"/></linearGradient>
+<linearGradient id="gSoil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d6a4a"/><stop offset="1" stop-color="#6a4a33"/></linearGradient>
+<linearGradient id="gPine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#52c79b"/><stop offset="1" stop-color="#2a8a73"/></linearGradient>
+</defs><path d="M36,80 L28,64 H44Z" fill="#ffffff" opacity=".96"/><rect x="6" y="4" width="60" height="62" rx="16" fill="#ffffff" opacity=".96" stroke="#c9d6e8" stroke-width="2"/><rect x="6" y="4" width="60" height="30" rx="16" fill="#ffffff" opacity=".6"/><polygon points="36.0,12.0 54.0,28.0 46.0,52.0 26.0,52.0 18.0,28.0" fill="#58b4ff" stroke="#1f5fc0" stroke-width="1.8" opacity="1.0" stroke-linejoin="round"/><polygon points="36.0,12.0 54.0,28.0 36.0,34.0" fill="#d6f0ff" stroke="none" stroke-width="1" opacity="0.9" stroke-linejoin="round"/><polygon points="36.0,12.0 18.0,28.0 36.0,34.0" fill="#9fd8ff" stroke="none" stroke-width="1" opacity="0.9" stroke-linejoin="round"/><polygon points="36.0,34.0 46.0,52.0 26.0,52.0" fill="#2f7fe0" stroke="none" stroke-width="1" opacity="0.8" stroke-linejoin="round"/></svg>

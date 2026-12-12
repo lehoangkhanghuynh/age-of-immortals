@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64" width="128" height="64"><defs>
+<filter id="blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="blur6" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="glowJade"><stop offset="0" stop-color="#7dffd8" stop-opacity=".9"/><stop offset="1" stop-color="#7dffd8" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowBlue"><stop offset="0" stop-color="#7fc8ff" stop-opacity=".95"/><stop offset="1" stop-color="#7fc8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowPink"><stop offset="0" stop-color="#ff9be6" stop-opacity=".95"/><stop offset="1" stop-color="#ff9be6" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowGold"><stop offset="0" stop-color="#ffe28a" stop-opacity=".95"/><stop offset="1" stop-color="#ffe28a" stop-opacity="0"/></radialGradient>
+<linearGradient id="gGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd87a"/><stop offset="1" stop-color="#5bb55a"/></linearGradient>
+<linearGradient id="gPath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d0"/><stop offset="1" stop-color="#cdbf9f"/></linearGradient>
+<linearGradient id="gSoil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d6a4a"/><stop offset="1" stop-color="#6a4a33"/></linearGradient>
+<linearGradient id="gPine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#52c79b"/><stop offset="1" stop-color="#2a8a73"/></linearGradient>
+</defs><polygon points="64.0,1.0 127.0,32.0 64.0,63.0 1.0,32.0" fill="#3fb8c9" stroke="#e8dcc0" stroke-width="2.5" opacity="1.0" stroke-linejoin="round"/><polygon points="64.0,8.0 112.0,32.0 64.0,56.0 16.0,32.0" fill="#7fe3e6" stroke="none" stroke-width="1" opacity="0.55" stroke-linejoin="round"/><ellipse cx="64" cy="32" rx="26" ry="12" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.55"/><ellipse cx="64" cy="32" rx="16" ry="8" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.4"/><ellipse cx="46" cy="34" rx="9" ry="4.5" fill="#3fae6a"/><circle cx="46" cy="31" r="3" fill="#ffb7d5"/><ellipse cx="80" cy="26" rx="9" ry="4.5" fill="#3fae6a"/><circle cx="80" cy="23" r="3" fill="#ffb7d5"/></svg>

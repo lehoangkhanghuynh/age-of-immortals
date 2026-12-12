@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64" width="128" height="64"><defs>
+<filter id="blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="blur6" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="glowJade"><stop offset="0" stop-color="#7dffd8" stop-opacity=".9"/><stop offset="1" stop-color="#7dffd8" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowBlue"><stop offset="0" stop-color="#7fc8ff" stop-opacity=".95"/><stop offset="1" stop-color="#7fc8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowPink"><stop offset="0" stop-color="#ff9be6" stop-opacity=".95"/><stop offset="1" stop-color="#ff9be6" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowGold"><stop offset="0" stop-color="#ffe28a" stop-opacity=".95"/><stop offset="1" stop-color="#ffe28a" stop-opacity="0"/></radialGradient>
+<linearGradient id="gGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd87a"/><stop offset="1" stop-color="#5bb55a"/></linearGradient>
+<linearGradient id="gPath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d0"/><stop offset="1" stop-color="#cdbf9f"/></linearGradient>
+<linearGradient id="gSoil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d6a4a"/><stop offset="1" stop-color="#6a4a33"/></linearGradient>
+<linearGradient id="gPine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#52c79b"/><stop offset="1" stop-color="#2a8a73"/></linearGradient>
+</defs><polygon points="64.0,1.0 127.0,32.0 64.0,63.0 1.0,32.0" fill="url(#gPath)" stroke="#b8a888" stroke-width="1" opacity="1.0" stroke-linejoin="round"/><polygon points="64.0,6.0 118.0,32.0 64.0,58.0 10.0,32.0" fill="#ffffff" stroke="none" stroke-width="1" opacity="0.07" stroke-linejoin="round"/><rect x="40" y="24" width="24" height="4" rx="3" fill="#ffffff" opacity=".22" transform="skewX(-0)"/><rect x="64" y="30" width="26" height="4" rx="3" fill="#ffffff" opacity=".22" transform="skewX(-0)"/><rect x="52" y="36" width="24" height="4" rx="3" fill="#ffffff" opacity=".22" transform="skewX(-0)"/><rect x="66" y="18" width="22" height="4" rx="3" fill="#ffffff" opacity=".22" transform="skewX(-0)"/></svg>
