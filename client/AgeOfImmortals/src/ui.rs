@@ -47,6 +47,17 @@ fn city_grid_layout(rect: egui::Rect) -> (f32, f32, egui::Pos2) {
     (tile_w, tile_h, origin)
 }
 
+fn city_scene_rect(rect: egui::Rect) -> egui::Rect {
+    let aspect = crate::world::SCENE_MOCKUP_ASPECT_RATIO;
+    let available_aspect = rect.width() / rect.height();
+    let size = if available_aspect > aspect {
+        egui::vec2(rect.height() * aspect, rect.height())
+    } else {
+        egui::vec2(rect.width(), rect.width() / aspect)
+    };
+    egui::Rect::from_center_size(rect.center(), size)
+}
+
 #[derive(Resource)]
 pub struct DashboardState {
     pub base_url: String,
@@ -69,6 +80,7 @@ pub struct DashboardState {
     inventory: Option<Value>,
     chat: Option<Value>,
     mailbox: Option<Value>,
+    pub world: crate::world::WorldFrame,
     screen: GameScreen,
     selected_node: Option<i64>,
     dispatch_units: [i32; 3],
@@ -116,6 +128,7 @@ impl Default for DashboardState {
             inventory: None,
             chat: None,
             mailbox: None,
+            world: crate::world::WorldFrame::default(),
             screen: GameScreen::City,
             selected_node: None,
             dispatch_units: [1, 0, 0],
@@ -169,7 +182,13 @@ pub fn draw_dashboard(
         .movable(false)
         .frame(
             egui::Frame::new()
-                .fill(Color32::from_rgb(17, 24, 39))
+                .fill(
+                    if state.token.is_some() && state.screen == GameScreen::City {
+                        Color32::TRANSPARENT
+                    } else {
+                        Color32::from_rgb(17, 24, 39)
+                    },
+                )
                 .stroke(egui::Stroke::new(
                     1.0,
                     Color32::from_rgba_unmultiplied(222, 183, 104, 120),
@@ -478,6 +497,9 @@ fn draw_navigation(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
 }
 
 fn draw_game_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
+    if state.screen != GameScreen::City {
+        state.world.visible = false;
+    }
     match state.screen {
         GameScreen::City => draw_city_screen(ui, state, api),
         GameScreen::Map => draw_map_screen(ui, state, api),
@@ -1116,21 +1138,33 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
     let mut open_screen = None;
     let mut open_mailbox = false;
     let mut toggle_chat = false;
+    let mut scene_frame = None;
+    let show_vector_fallback = !state.world.visible;
     draw_scene_with_sidebar(
         ui,
         |scene_ui, rect| {
-            paint_city(scene_ui.painter_at(rect), rect);
-            let (tile_w, tile_h, origin) = city_grid_layout(rect);
-            for (grid_x, grid_y, name, building_type, unit_type) in [
-                (6, 2, "Kiếm Các", "SWORD_HALL", "SWORD_TU"),
-                (2, 6, "Pháp Các", "SPELL_HALL", "SPELL_TU"),
-                (6, 6, "Thể Tu Đường", "BODY_HALL", "BODY_TU"),
+            let scene_rect = city_scene_rect(rect);
+            scene_frame = Some(crate::world::WorldFrame {
+                visible: true,
+                rect_min: Vec2::new(scene_rect.left(), scene_rect.top()),
+                rect_size: Vec2::new(scene_rect.width(), scene_rect.height()),
+            });
+            if show_vector_fallback {
+                paint_city(scene_ui.painter_at(rect), rect);
+            }
+            let hotspot_size = egui::vec2(scene_rect.width() * 0.14, scene_rect.height() * 0.14);
+            let scene_point = |x: f32, y: f32| {
+                egui::pos2(
+                    scene_rect.left() + scene_rect.width() * x,
+                    scene_rect.top() + scene_rect.height() * y,
+                )
+            };
+            for (x, y, name, building_type, unit_type) in [
+                (0.52, 0.67, "Kiếm Các", "SWORD_HALL", "SWORD_TU"),
+                (0.36, 0.57, "Pháp Các", "SPELL_HALL", "SPELL_TU"),
+                (0.75, 0.61, "Thể Tu Đường", "BODY_HALL", "BODY_TU"),
             ] {
-                let center = iso_center(origin, tile_w, tile_h, grid_x, grid_y);
-                let hotspot = egui::Rect::from_center_size(
-                    egui::pos2(center.x, center.y - tile_w * 0.1),
-                    egui::vec2(tile_w * 1.22, tile_w * 0.92),
-                );
+                let hotspot = egui::Rect::from_center_size(scene_point(x, y), hotspot_size);
                 let response = scene_ui.interact(
                     hotspot,
                     egui::Id::new(("training-hall", unit_type)),
@@ -1188,11 +1222,8 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
             }
             (open_screen, toggle_chat) = draw_bottom_game_controls(scene_ui, rect);
 
-            let research_center = iso_center(origin, tile_w, tile_h, 7, 1);
-            let research_hotspot = egui::Rect::from_center_size(
-                egui::pos2(research_center.x, research_center.y - tile_w * 0.12),
-                egui::vec2(tile_w * 1.1, tile_w * 0.9),
-            );
+            let research_hotspot =
+                egui::Rect::from_center_size(scene_point(0.25, 0.27), hotspot_size);
             let research_response = scene_ui.interact(
                 research_hotspot,
                 egui::Id::new("research-hall"),
@@ -1218,11 +1249,8 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
                 open_research = true;
             }
 
-            let recruitment_center = iso_center(origin, tile_w, tile_h, 3, 1);
-            let recruitment_hotspot = egui::Rect::from_center_size(
-                egui::pos2(recruitment_center.x, recruitment_center.y - tile_w * 0.12),
-                egui::vec2(tile_w * 1.1, tile_w * 0.9),
-            );
+            let recruitment_hotspot =
+                egui::Rect::from_center_size(scene_point(0.90, 0.39), hotspot_size);
             let recruitment_response = scene_ui.interact(
                 recruitment_hotspot,
                 egui::Id::new("recruitment-tower"),
@@ -1248,11 +1276,8 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
                 open_screen = Some(GameScreen::Heroes);
             }
 
-            let hospital_center = iso_center(origin, tile_w, tile_h, 5, 7);
-            let hospital_hotspot = egui::Rect::from_center_size(
-                egui::pos2(hospital_center.x, hospital_center.y - tile_w * 0.12),
-                egui::vec2(tile_w * 1.1, tile_w * 0.9),
-            );
+            let hospital_hotspot =
+                egui::Rect::from_center_size(scene_point(0.83, 0.77), hotspot_size);
             let hospital_response = scene_ui.interact(
                 hospital_hotspot,
                 egui::Id::new("hospital"),
@@ -1340,6 +1365,7 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
             panel_ui.label("Nút quả địa cầu mở bản đồ thế giới.");
         },
     );
+    state.world = scene_frame.unwrap_or_default();
     match open_training {
         Some((unit_type, Some(building_id))) => {
             state.training_unit_type = unit_type;

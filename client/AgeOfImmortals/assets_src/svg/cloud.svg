@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 128" width="256" height="128"><defs>
+<filter id="blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="blur6" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="glowJade"><stop offset="0" stop-color="#7dffd8" stop-opacity=".9"/><stop offset="1" stop-color="#7dffd8" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowBlue"><stop offset="0" stop-color="#7fc8ff" stop-opacity=".95"/><stop offset="1" stop-color="#7fc8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowPink"><stop offset="0" stop-color="#ff9be6" stop-opacity=".95"/><stop offset="1" stop-color="#ff9be6" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowGold"><stop offset="0" stop-color="#ffe28a" stop-opacity=".95"/><stop offset="1" stop-color="#ffe28a" stop-opacity="0"/></radialGradient>
+<linearGradient id="gGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd87a"/><stop offset="1" stop-color="#5bb55a"/></linearGradient>
+<linearGradient id="gPath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d0"/><stop offset="1" stop-color="#cdbf9f"/></linearGradient>
+<linearGradient id="gSoil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d6a4a"/><stop offset="1" stop-color="#6a4a33"/></linearGradient>
+<linearGradient id="gPine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#52c79b"/><stop offset="1" stop-color="#2a8a73"/></linearGradient>
+</defs><circle cx="70" cy="78" r="34" fill="#ffffff" opacity=".92"/><circle cx="110" cy="62" r="44" fill="#ffffff" opacity=".92"/><circle cx="160" cy="70" r="40" fill="#ffffff" opacity=".92"/><circle cx="196" cy="84" r="30" fill="#ffffff" opacity=".92"/><circle cx="130" cy="90" r="38" fill="#ffffff" opacity=".92"/><rect x="40" y="86" width="190" height="30" rx="15" fill="#ffffff" opacity=".92"/><rect x="40" y="104" width="190" height="14" rx="7" fill="#dfe8ff" opacity=".7"/></svg>

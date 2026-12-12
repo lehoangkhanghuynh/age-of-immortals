@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 84" width="72" height="84"><defs>
+<filter id="blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="blur6" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="glowJade"><stop offset="0" stop-color="#7dffd8" stop-opacity=".9"/><stop offset="1" stop-color="#7dffd8" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowBlue"><stop offset="0" stop-color="#7fc8ff" stop-opacity=".95"/><stop offset="1" stop-color="#7fc8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowPink"><stop offset="0" stop-color="#ff9be6" stop-opacity=".95"/><stop offset="1" stop-color="#ff9be6" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowGold"><stop offset="0" stop-color="#ffe28a" stop-opacity=".95"/><stop offset="1" stop-color="#ffe28a" stop-opacity="0"/></radialGradient>
+<linearGradient id="gGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd87a"/><stop offset="1" stop-color="#5bb55a"/></linearGradient>
+<linearGradient id="gPath" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d0"/><stop offset="1" stop-color="#cdbf9f"/></linearGradient>
+<linearGradient id="gSoil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d6a4a"/><stop offset="1" stop-color="#6a4a33"/></linearGradient>
+<linearGradient id="gPine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#52c79b"/><stop offset="1" stop-color="#2a8a73"/></linearGradient>
+</defs><path d="M36,80 L28,64 H44Z" fill="#ffffff" opacity=".96"/><rect x="6" y="4" width="60" height="62" rx="16" fill="#ffffff" opacity=".96" stroke="#c9d6e8" stroke-width="2"/><rect x="6" y="4" width="60" height="30" rx="16" fill="#ffffff" opacity=".6"/><rect x="14" y="26" width="40" height="22" rx="3" fill="#b9814f" stroke="#6c4526" stroke-width="1.6"/><ellipse cx="14" cy="37" rx="9" ry="11" fill="#d8a56f" stroke="#6c4526" stroke-width="1.6"/><ellipse cx="14" cy="37" rx="5" ry="6.4" fill="none" stroke="#8c5c32" stroke-width="1.4"/><ellipse cx="14" cy="37" rx="1.6" ry="2" fill="#8c5c32"/><line x1="26" y1="30" x2="48" y2="30" stroke="#8c5c32" stroke-width="1.2" opacity=".6"/><line x1="26" y1="40" x2="50" y2="40" stroke="#8c5c32" stroke-width="1.2" opacity=".6"/></svg>
