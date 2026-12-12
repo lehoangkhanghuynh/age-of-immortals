@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Age of Immortals — Bảng điều khiển</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #29231f;
+      --muted: #766b63;
+      --paper: #f7f3ec;
+      --panel: #fffdf9;
+      --line: #e8dfd3;
+      --brand: #673c2b;
+      --brand-dark: #4a2a20;
+      --gold: #c28a39;
+      --green: #2e7158;
+      --red: #a33d35;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 85% 2%, rgba(194, 138, 57, .13), transparent 25rem),
+        var(--paper);
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .52; }
+
+    .shell { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: block;
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      object-fit: cover;
+    }
+
+    .brand-name { margin: 0; font-family: Georgia, serif; font-size: 18px; }
+    .brand-caption { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .connection { color: var(--muted); font-size: 12px; }
+
+    .hero { padding: 38px 0 24px; }
+    .eyebrow {
+      margin: 0 0 10px;
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { max-width: 700px; margin-bottom: 10px; font-family: Georgia, serif; font-size: clamp(30px, 5vw, 46px); line-height: 1.08; }
+    .hero-copy { max-width: 650px; margin-bottom: 0; color: var(--muted); line-height: 1.6; }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: 0 14px 40px rgba(67, 45, 28, .06);
+    }
+
+    .auth-panel { padding: 24px; }
+    .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .panel-heading h2 { margin-bottom: 5px; font-family: Georgia, serif; font-size: 21px; }
+    .panel-heading p { margin-bottom: 0; color: var(--muted); font-size: 13px; }
+    .dev-badge {
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      border-radius: 999px;
+      color: var(--brand);
+      background: #f4e9dc;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+    .form-card { padding: 18px; border: 1px solid var(--line); border-radius: 13px; }
+    .form-card h3 { margin-bottom: 14px; font-size: 15px; }
+    .field { display: grid; gap: 7px; margin-bottom: 13px; }
+    .field label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .field input, .field select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      outline: none;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    .field input:focus, .field select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(194, 138, 57, .13); }
+    .primary, .secondary, .quiet {
+      min-height: 40px;
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 9px;
+      font-weight: 700;
+      transition: transform .15s ease, background .15s ease;
+    }
+
+    .primary { color: white; background: var(--brand); }
+    .primary:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); }
+    .secondary { color: var(--brand); background: #f4e9dc; }
+    .secondary:hover:not(:disabled) { background: #edddca; }
+    .quiet { color: var(--muted); background: transparent; }
+    .quiet:hover:not(:disabled) { color: var(--ink); background: #f3eee7; }
+    .full-width { width: 100%; }
+    .notice { min-height: 20px; margin: 12px 0 0; font-size: 13px; }
+    .notice.success { color: var(--green); }
+    .notice.error { color: var(--red); }
+    [hidden] { display: none !important; }
+
+    .dashboard { display: grid; gap: 18px; padding-bottom: 48px; }
+    .account-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+    .account-label { margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .account-name { margin-bottom: 3px; font-family: Georgia, serif; font-size: 20px; }
+    .city-coordinates { margin: 0; color: var(--muted); font-size: 13px; }
+    .toolbar { display: flex; gap: 8px; }
+
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 8px 0 12px; }
+    .section-heading h2 { margin: 0; font-family: Georgia, serif; font-size: 22px; }
+    .section-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+    .resource-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .resource-card { padding: 17px; }
+    .resource-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .resource-name { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .resource-mark { color: var(--gold); font-family: Georgia, serif; font-size: 20px; }
+    .resource-amount { margin: 14px 0 5px; font-family: Georgia, serif; font-size: 23px; font-weight: 700; }
+    .resource-rate { margin: 0; color: var(--muted); font-size: 11px; }
+
+    .buildings-panel { padding: 20px; }
+    .building-list { display: grid; gap: 10px; margin-top: 17px; }
+    .world-panel { padding: 20px; }
+    .market-panel { padding: 20px; }
+    .market-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: end; gap: 12px; margin: 16px 0; }
+    .market-form .field { margin: 0; }
+    .world-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .world-list { display: grid; gap: 9px; margin-top: 16px; }
+    .world-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+    }
+    .world-name { margin: 0 0 4px; font-size: 13px; font-weight: 750; }
+    .world-detail { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .expedition-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .expedition-form .field { margin: 0; }
+    .expedition-form .primary { grid-column: 1 / -1; }
+    .world-subheading { margin: 20px 0 0; font-family: Georgia, serif; font-size: 17px; }
+    .building-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 16px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .building-name { margin: 0 0 4px; font-weight: 750; }
+    .building-detail { margin: 0; color: var(--muted); font-size: 12px; }
+    .level-pill { padding: 6px 10px; border-radius: 999px; color: var(--brand); background: #f4e9dc; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .empty-state { padding: 24px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
+    .footer-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: center; }
+
+    @media (max-width: 760px) {
+      .resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .resource-card:last-child { grid-column: span 2; }
+      .form-grid { grid-template-columns: 1fr; }
+      .building-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .building-row .upgrade-button { grid-column: 1 / -1; width: 100%; }
+      .world-grid { grid-template-columns: 1fr; }
+      .market-form { grid-template-columns: 1fr 1fr; }
+      .market-form button { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 480px) {
+      .shell { width: min(100% - 22px, 1120px); }
+      .topbar { align-items: flex-start; }
+      .connection { padding-top: 6px; text-align: right; }
+      .auth-panel, .buildings-panel, .world-panel, .market-panel { padding: 16px; }
+      .panel-heading { flex-direction: column; }
+      .account-bar { align-items: flex-start; flex-direction: column; }
+      .toolbar { width: 100%; }
+      .toolbar button { flex: 1; }
+      .world-row { align-items: flex-start; flex-direction: column; }
+      .world-row button { width: 100%; }
+      .expedition-form { grid-template-columns: 1fr; }
+      .expedition-form .primary { grid-column: auto; }
+      .market-form { grid-template-columns: 1fr; }
+      .market-form button { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-mark" src="/assets/logo.png" alt="">
+        <div>
+          <p class="brand-name">Age of Immortals</p>
+          <p class="brand-caption">Bảng điều khiển phát triển</p>
+        </div>
+      </div>
+      <div class="connection">API: <span id="api-origin"></span></div>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">Local development dashboard</p>
+      <h1>Quản lý thành trì của bạn</h1>
+      <p class="hero-copy">Đăng nhập để xem thành, tài nguyên và công trình. Dashboard này giúp thử API trong quá trình phát triển; chưa phải giao diện Unity của game.</p>
+    </section>
+
+    <section id="auth-section" class="panel auth-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Bắt đầu phiên làm việc</h2>
+          <p>Phiên đăng nhập chỉ được giữ trong bộ nhớ của trang này.</p>
+        </div>
+        <span class="dev-badge">CHỈ DÙNG LOCAL</span>
+      </div>
+
+      <div class="form-grid">
+        <form id="login-form" class="form-card">
+          <h3>Đăng nhập</h3>
+          <div class="field">
+            <label for="login-username">Tên đăng nhập</label>
+            <input id="login-username" name="username" autocomplete="username" minlength="3" maxlength="20" required>
+          </div>
+          <div class="field">
+            <label for="login-password">Mật khẩu</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+          </div>
+          <button class="primary full-width" type="submit">Đăng nhập</button>
+        </form>
+
+        <form id="register-form" class="form-card">
+          <h3>Tạo tài khoản mới</h3>
+          <div class="field">
+            <label for="register-username">Tên đăng nhập</label>
+            <input id="register-username" name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required>
+          </div>
+          <div class="field">
+            <label for="register-password">Mật khẩu</label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          </div>
+          <button class="secondary full-width" type="submit">Tạo tài khoản</button>
+        </form>
+      </div>
+      <p id="auth-notice" class="notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <main id="dashboard" class="dashboard" hidden>
+      <section class="panel account-bar">
+        <div>
+          <p class="account-label">Đang đăng nhập</p>
+          <h2 id="player-name" class="account-name"></h2>
+          <p id="city-coordinates" class="city-coordinates"></p>
+        </div>
+        <div class="toolbar">
+          <button id="refresh-button" class="secondary" type="button">Làm mới</button>
+          <button id="logout-button" class="quiet" type="button">Đăng xuất</button>
+        </div>
+      </section>
+
+      <section>
+        <div class="section-heading">
+          <h2>Tài nguyên</h2>
+          <p>Số lượng hiện tại và sản lượng mỗi giờ</p>
+        </div>
+        <div id="resources" class="resource-grid"></div>
+      </section>
+
+      <section class="panel buildings-panel">
+        <div class="section-heading">
+          <div>
+            <h2>Công trình</h2>
+            <p>Xem trạng thái hoặc bắt đầu nâng cấp</p>
+          </div>
+        </div>
+        <div id="buildings" class="building-list"></div>
+      </section>
+
+      <section class="panel market-panel">
+        <div class="section-heading">
+          <div>
+            <h2>Chợ Linh Thú</h2>
+            <p>Đăng bán QUANG_THIET hoặc TINH_THE; người mua trả LINH_THACH, người bán nhận sau phí 5%</p>
+          </div>
+        </div>
+        <form id="market-form" class="market-form">
+          <div class="field">
+            <label for="market-resource">Mặt hàng</label>
+            <select id="market-resource" name="resource_type" required>
+              <option value="QUANG_THIET">Quặng thiết</option>
+              <option value="TINH_THE">Tinh thể</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="market-quantity">Số lượng</label>
+            <input id="market-quantity" name="quantity" type="number" min="1" step="1" required>
+          </div>
+          <div class="field">
+            <label for="market-price">Giá mỗi đơn vị (LINH_THACH)</label>
+            <input id="market-price" name="price_per_unit" type="number" min="1" step="1" required>
+          </div>
+          <button class="primary" type="submit">Đăng bán</button>
+        </form>
+        <div id="market-listings" class="world-list"></div>
+      </section>
+
+      <section class="panel world-panel">
+        <div class="section-heading">
+          <div>
+            <h2>Quân đội và bản đồ</h2>
+            <p>Chọn quân rồi gửi đi thu thập mỏ hoặc săn yêu thú</p>
+          </div>
+        </div>
+        <div class="world-grid">
+          <div>
+            <h3 class="world-subheading">Quân sẵn sàng</h3>
+            <div id="armies" class="world-list"></div>
+          </div>
+          <div>
+            <h3 class="world-subheading">Mục tiêu gần thành</h3>
+            <div id="map-nodes" class="world-list"></div>
+          </div>
+        </div>
+        <form id="expedition-form" class="expedition-form">
+          <div class="field">
+            <label for="sword-count">Kiếm tu</label>
+            <input id="sword-count" name="SWORD_TU" type="number" min="0" step="1" value="0" required>
+          </div>
+          <div class="field">
+            <label for="spell-count">Pháp tu</label>
+            <input id="spell-count" name="SPELL_TU" type="number" min="0" step="1" value="0" required>
+          </div>
+          <div class="field">
+            <label for="body-count">Thể tu</label>
+            <input id="body-count" name="BODY_TU" type="number" min="0" step="1" value="0" required>
+          </div>
+          <button id="dispatch-button" class="primary" type="submit" disabled>Chọn mục tiêu trên bản đồ trước</button>
+        </form>
+        <h3 class="world-subheading">Hành quân</h3>
+        <div id="expeditions" class="world-list"></div>
+      </section>
+
+      <p id="dashboard-notice" class="notice" role="status" aria-live="polite"></p>
+      <p class="footer-note">Đây là công cụ phát triển local. Server vẫn là nguồn dữ liệu chính; nâng cấp, quân và phần thưởng được xác thực ở API.</p>
+    </main>
+  </div>
+
+  <script>
+    const authSection = document.getElementById("auth-section");
+    const dashboard = document.getElementById("dashboard");
+    const authNotice = document.getElementById("auth-notice");
+    const dashboardNotice = document.getElementById("dashboard-notice");
+    const resourceContainer = document.getElementById("resources");
+    const buildingContainer = document.getElementById("buildings");
+    const armyContainer = document.getElementById("armies");
+    const mapContainer = document.getElementById("map-nodes");
+    const expeditionContainer = document.getElementById("expeditions");
+    const marketContainer = document.getElementById("market-listings");
+    let token = null;
+    let countdownTimer = null;
+    let selectedNodeId = null;
+
+    const resourceNames = {
+      LINH_COC: ["Linh cốc", "谷"],
+      LINH_MOC: ["Linh mộc", "木"],
+      QUANG_THIET: ["Quặng thiết", "⛏"],
+      LINH_THACH: ["Linh thạch", "石"],
+      TINH_THE: ["Tinh thể", "晶"]
+    };
+
+    const buildingNames = {
+      TOWN_HALL: "Tông Môn Đại Điện",
+      FARM: "Linh Điền",
+      LUMBER_YARD: "Linh Mộc Viên",
+      IRON_MINE: "Thiết Quặng Trường",
+      SWORD_PAVILION: "Kiếm Các",
+      SPELL_PAVILION: "Pháp Các",
+      BODY_TRAINING_HALL: "Thể Tu Đường",
+      TREASURE_HALL: "Tàng Bảo Các",
+      MARKET_HALL: "Giao Dịch Phường"
+    };
+
+    const unitNames = {
+      SWORD_TU: "Kiếm tu",
+      SPELL_TU: "Pháp tu",
+      BODY_TU: "Thể tu"
+    };
+
+    document.getElementById("api-origin").textContent = window.location.origin;
+
+    function setNotice(element, message, kind) {
+      element.textContent = message || "";
+      element.className = "notice" + (kind ? " " + kind : "");
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, function (character) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          "\"": "&quot;",
+          "'": "&#39;"
+        }[character];
+      });
+    }
+
+    async function apiRequest(path, options) {
+      const requestOptions = options || {};
+      const headers = {};
+      if (token) headers.Authorization = "Bearer " + token;
+      if (requestOptions.body !== undefined) headers["Content-Type"] = "application/json";
+
+      let response;
+      try {
+        response = await fetch(path, {
+          method: requestOptions.method || "GET",
+          headers: headers,
+          body: requestOptions.body === undefined ? undefined : JSON.stringify(requestOptions.body)
+        });
+      } catch {
+        throw new Error("Không kết nối được server. Hãy kiểm tra server đang chạy.");
+      }
+
+      const raw = await response.text();
+      let payload = null;
+      if (raw) {
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          throw new Error("Server trả về dữ liệu không hợp lệ (HTTP " + response.status + ").");
+        }
+      }
+
+      if (!response.ok) {
+        const error = new Error((payload && payload.error) || ("Yêu cầu thất bại (HTTP " + response.status + ")."));
+        error.status = response.status;
+        throw error;
+      }
+
+      return payload;
+    }
+
+    function showSignedIn() {
+      authSection.hidden = true;
+      dashboard.hidden = false;
+      setNotice(authNotice, "", "");
+    }
+
+    function showSignedOut() {
+      token = null;
+      if (countdownTimer) window.clearInterval(countdownTimer);
+      countdownTimer = null;
+      dashboard.hidden = true;
+      authSection.hidden = false;
+      resourceContainer.replaceChildren();
+      buildingContainer.replaceChildren();
+      armyContainer.replaceChildren();
+      mapContainer.replaceChildren();
+      expeditionContainer.replaceChildren();
+      marketContainer.replaceChildren();
+      selectedNodeId = null;
+      document.getElementById("dispatch-button").disabled = true;
+      document.getElementById("dispatch-button").textContent = "Chọn mục tiêu trên bản đồ trước";
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(Number(value) || 0);
+    }
+
+    function renderResources(resources) {
+      resourceContainer.innerHTML = resources.map(function (resource) {
+        const meta = resourceNames[resource.type] || [resource.type, "•"];
+        return `
+          <article class="panel resource-card">
+            <div class="resource-top">
+              <p class="resource-name">${escapeHtml(meta[0])}</p>
+              <span class="resource-mark" aria-hidden="true">${escapeHtml(meta[1])}</span>
+            </div>
+            <p class="resource-amount">${formatNumber(resource.amount)}</p>
+            <p class="resource-rate">+${formatNumber(resource.rate_per_hour)} / giờ</p>
+          </article>`;
+      }).join("");
+    }
+
+    function renderBuildings(buildings) {
+      if (!buildings.length) {
+        buildingContainer.innerHTML = '<div class="empty-state">Thành chưa có công trình nào.</div>';
+        return;
+      }
+
+      buildingContainer.innerHTML = buildings.map(function (building) {
+        const name = buildingNames[building.type] || building.type;
+        const atMaximum = Number(building.level) >= Number(building.max_level);
+        const finishTime = building.upgrade_finish_at ? Date.parse(building.upgrade_finish_at) : NaN;
+        const status = building.is_upgrading
+          ? '<p class="building-detail">Đang nâng cấp · còn <span class="countdown" data-finish="' + finishTime + '"></span></p>'
+          : '<p class="building-detail">' + (atMaximum ? "Đã đạt cấp tối đa" : "Sẵn sàng nâng cấp") + '</p>';
+        const button = building.is_upgrading || atMaximum
+          ? '<button class="secondary upgrade-button" type="button" disabled>' + (atMaximum ? "Đã tối đa" : "Đang nâng cấp") + '</button>'
+          : '<button class="primary upgrade-button" type="button" data-upgrade-id="' + Number(building.id) + '">Nâng cấp</button>';
+
+        return `
+          <article class="building-row">
+            <div>
+              <p class="building-name">${escapeHtml(name)}</p>
+              ${status}
+            </div>
+            <span class="level-pill">Cấp ${Number(building.level)} / ${Number(building.max_level)}</span>
+            ${button}
+          </article>`;
+      }).join("");
+      updateCountdowns();
+    }
+
+    function renderArmies(units) {
+      armyContainer.innerHTML = units.map(function (unit) {
+        return `
+          <article class="world-row">
+            <div>
+              <p class="world-name">${escapeHtml(unit.display_name)}</p>
+              <p class="world-detail">Quân sẵn sàng</p>
+            </div>
+            <span class="level-pill">${formatNumber(unit.available_count)}</span>
+          </article>`;
+      }).join("") || '<div class="empty-state">Chưa có quân đội.</div>';
+    }
+
+    function renderMap(nodes) {
+      if (!nodes.length) {
+        selectedNodeId = null;
+        const dispatchButton = document.getElementById("dispatch-button");
+        dispatchButton.disabled = true;
+        dispatchButton.textContent = "Chọn mục tiêu trên bản đồ trước";
+        mapContainer.innerHTML = '<div class="empty-state">Không có mục tiêu gần thành.</div>';
+        return;
+      }
+
+      if (selectedNodeId !== null && !nodes.some(function (node) {
+        return Number(node.id) === selectedNodeId && node.is_available;
+      })) {
+        selectedNodeId = null;
+        const dispatchButton = document.getElementById("dispatch-button");
+        dispatchButton.disabled = true;
+        dispatchButton.textContent = "Chọn mục tiêu trên bản đồ trước";
+      }
+
+      mapContainer.innerHTML = nodes.map(function (node) {
+        const isMine = node.node_type === "MINE";
+        const title = isMine
+          ? (resourceNames[node.resource_type] || [node.resource_type])[0] + " · Mỏ"
+          : "Yêu thú cấp " + Number(node.level);
+        const detail = isMine
+          ? "Còn " + formatNumber(node.available_amount) + " · " + (node.is_available ? "Có thể thu thập" : "Đã cạn")
+          : (node.is_available ? "Có thể săn" : "Đang hồi phục");
+        const selected = Number(node.id) === Number(selectedNodeId);
+        const button = node.is_available
+          ? '<button class="' + (selected ? "primary" : "secondary") + '" type="button" data-node-id="' + Number(node.id) + '">' + (selected ? "Đã chọn" : "Chọn") + '</button>'
+          : '<button class="secondary" type="button" disabled>Chưa sẵn sàng</button>';
+        return `
+          <article class="world-row">
+            <div>
+              <p class="world-name">${escapeHtml(title)}</p>
+              <p class="world-detail">(${Number(node.x)}, ${Number(node.y)}) · cách ${formatNumber(node.distance)} ô · ${escapeHtml(detail)}</p>
+            </div>
+            ${button}
+          </article>`;
+      }).join("");
+    }
+
+    function renderExpeditions(expeditions) {
+      if (!expeditions.length) {
+        expeditionContainer.innerHTML = '<div class="empty-state">Chưa có đội quân nào xuất phát.</div>';
+        return;
+      }
+
+      expeditionContainer.innerHTML = expeditions.map(function (expedition) {
+        const mission = expedition.mission_type === "GATHER" ? "Thu thập" : "Săn yêu thú";
+        const status = expedition.status === "CLAIMED"
+          ? "Đã nhận kết quả"
+          : expedition.can_claim
+            ? "Quân đã trở về"
+            : 'Quân đang hành quân · còn <span class="countdown" data-finish="' + Date.parse(expedition.return_at) + '"></span>';
+        const reward = expedition.resource_type
+          ? " · " + formatNumber(expedition.resource_amount) + " " + escapeHtml(resourceNames[expedition.resource_type]?.[0] || expedition.resource_type)
+          : (expedition.success ? "" : " · Thất bại");
+        const button = expedition.status === "CLAIMED"
+          ? '<button class="secondary" type="button" disabled>Đã nhận</button>'
+          : '<button class="primary" type="button" data-claim-id="' + Number(expedition.id) + '" data-finish="' + Date.parse(expedition.return_at) + '"' + (expedition.can_claim ? "" : " disabled") + '>' + (expedition.can_claim ? "Nhận kết quả" : "Đang chờ") + '</button>';
+        return `
+          <article class="world-row">
+            <div>
+              <p class="world-name">${mission} · (${Number(expedition.target.x)}, ${Number(expedition.target.y)})</p>
+              <p class="world-detail">${status}${reward}</p>
+            </div>
+            ${button}
+          </article>`;
+      }).join("");
+      updateCountdowns();
+    }
+
+    function renderMarket(listings) {
+      if (!listings.length) {
+        marketContainer.innerHTML = '<div class="empty-state">Chợ chưa có tin đăng đang hoạt động.</div>';
+        return;
+      }
+
+      marketContainer.innerHTML = listings.map(function (listing) {
+        const resourceName = (resourceNames[listing.resource_type] || [listing.resource_type])[0];
+        const action = listing.is_mine
+          ? '<button class="secondary" type="button" data-market-cancel-id="' + Number(listing.id) + '">Hủy tin</button>'
+          : '<button class="primary" type="button" data-market-buy-id="' + Number(listing.id) + '" data-market-total="' + Number(listing.total_price) + '">Mua</button>';
+        return `
+          <article class="world-row">
+            <div>
+              <p class="world-name">${escapeHtml(resourceName)} · ${formatNumber(listing.quantity)}</p>
+              <p class="world-detail">
+                Người bán: ${escapeHtml(listing.seller_username)} ·
+                ${formatNumber(listing.price_per_unit)} / đơn vị ·
+                Tổng ${formatNumber(listing.total_price)} LINH_THACH
+              </p>
+            </div>
+            ${action}
+          </article>`;
+      }).join("");
+    }
+
+    function updateCountdowns() {
+      document.querySelectorAll(".countdown").forEach(function (element) {
+        const remaining = Math.max(0, Number(element.dataset.finish) - Date.now());
+        if (!Number.isFinite(remaining)) {
+          element.textContent = "đang chờ";
+          return;
+        }
+        if (remaining === 0) {
+          element.textContent = "hoàn tất — hãy làm mới";
+          return;
+        }
+        const totalSeconds = Math.ceil(remaining / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        element.textContent = minutes ? minutes + " phút " + seconds + " giây" : seconds + " giây";
+      });
+      document.querySelectorAll("[data-claim-id]").forEach(function (button) {
+        if (Number(button.dataset.finish) <= Date.now()) {
+          button.disabled = false;
+          button.textContent = "Nhận kết quả";
+        }
+      });
+    }
+
+    async function refreshDashboard() {
+      const refreshButton = document.getElementById("refresh-button");
+      refreshButton.disabled = true;
+      setNotice(dashboardNotice, "Đang tải dữ liệu...", "");
+
+      try {
+        const results = await Promise.all([
+          apiRequest("/api/me"),
+          apiRequest("/api/buildings"),
+          apiRequest("/api/armies"),
+          apiRequest("/api/map"),
+          apiRequest("/api/expeditions"),
+          apiRequest("/api/market")
+        ]);
+        const profile = results[0];
+        document.getElementById("player-name").textContent = profile.username;
+        document.getElementById("city-coordinates").textContent =
+          "Thành #" + profile.city.id + " · tọa độ (" + profile.city.x + ", " + profile.city.y + ")";
+        renderResources(profile.resources);
+        renderBuildings(results[1].buildings);
+        renderArmies(results[2].units);
+        renderMap(results[3].nodes);
+        renderExpeditions(results[4].expeditions);
+        renderMarket(results[5].listings);
+        setNotice(dashboardNotice, "Dữ liệu đã được cập nhật.", "success");
+      } catch (error) {
+        if (error.status === 401) {
+          showSignedOut();
+          setNotice(authNotice, "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.", "error");
+        } else {
+          setNotice(dashboardNotice, error.message, "error");
+        }
+      } finally {
+        refreshButton.disabled = false;
+      }
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submitButton = form.querySelector("button[type=submit]");
+      submitButton.disabled = true;
+      setNotice(authNotice, "Đang đăng nhập...", "");
+
+      try {
+        const result = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: {
+            username: form.elements.username.value,
+            password: form.elements.password.value
+          }
+        });
+        token = result.token;
+        form.elements.password.value = "";
+        showSignedIn();
+        await refreshDashboard();
+      } catch (error) {
+        setNotice(authNotice, error.message, "error");
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submitButton = form.querySelector("button[type=submit]");
+      submitButton.disabled = true;
+      setNotice(authNotice, "Đang tạo tài khoản...", "");
+
+      try {
+        await apiRequest("/api/auth/register", {
+          method: "POST",
+          body: {
+            username: form.elements.username.value,
+            password: form.elements.password.value
+          }
+        });
+        document.getElementById("login-username").value = form.elements.username.value;
+        form.elements.password.value = "";
+        setNotice(authNotice, "Tạo tài khoản thành công. Hãy đăng nhập để vào thành.", "success");
+      } catch (error) {
+        setNotice(authNotice, error.message, "error");
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    document.getElementById("refresh-button").addEventListener("click", refreshDashboard);
+    document.getElementById("logout-button").addEventListener("click", function () {
+      showSignedOut();
+      setNotice(authNotice, "Đã đăng xuất.", "success");
+    });
+
+    buildingContainer.addEventListener("click", async function (event) {
+      const button = event.target.closest("[data-upgrade-id]");
+      if (!button) return;
+
+      const buildingId = button.dataset.upgradeId;
+      if (!window.confirm("Bắt đầu nâng cấp công trình này? Tài nguyên sẽ bị trừ ngay.")) return;
+
+      button.disabled = true;
+      setNotice(dashboardNotice, "Đang bắt đầu nâng cấp...", "");
+      try {
+        const result = await apiRequest("/api/buildings/" + encodeURIComponent(buildingId) + "/upgrade", {
+          method: "POST"
+        });
+        setNotice(dashboardNotice, "Đã bắt đầu nâng cấp lên cấp " + result.building.level + ".", "success");
+        await refreshDashboard();
+      } catch (error) {
+        setNotice(dashboardNotice, error.message, "error");
+        button.disabled = false;
+      }
+    });
+
+    mapContainer.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-node-id]");
+      if (!button) return;
+      selectedNodeId = Number(button.dataset.nodeId);
+      document.getElementById("dispatch-button").disabled = false;
+      document.getElementById("dispatch-button").textContent = "Gửi quân đi";
+      mapContainer.querySelectorAll("[data-node-id]").forEach(function (nodeButton) {
+        const isSelected = Number(nodeButton.dataset.nodeId) === selectedNodeId;
+        nodeButton.className = isSelected ? "primary" : "secondary";
+        nodeButton.textContent = isSelected ? "Đã chọn" : "Chọn";
+      });
+    });
+
+    document.getElementById("expedition-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (selectedNodeId === null) return;
+      const form = event.currentTarget;
+      const submitButton = document.getElementById("dispatch-button");
+      const units = {};
+      Array.from(form.querySelectorAll("input")).forEach(function (input) {
+        units[input.name] = Number(input.value);
+      });
+      submitButton.disabled = true;
+      setNotice(dashboardNotice, "Đang gửi quân...", "");
+      try {
+        await apiRequest("/api/expeditions", {
+          method: "POST",
+          body: { node_id: selectedNodeId, units: units }
+        });
+        selectedNodeId = null;
+        submitButton.textContent = "Chọn mục tiêu trên bản đồ trước";
+        setNotice(dashboardNotice, "Đã xuất phát. Quân sẽ trở về sau khi hoàn thành nhiệm vụ.", "success");
+        await refreshDashboard();
+      } catch (error) {
+        setNotice(dashboardNotice, error.message, "error");
+        submitButton.disabled = false;
+      }
+    });
+
+    expeditionContainer.addEventListener("click", async function (event) {
+      const button = event.target.closest("[data-claim-id]");
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      setNotice(dashboardNotice, "Đang nhận kết quả hành quân...", "");
+      try {
+        await apiRequest("/api/expeditions/" + encodeURIComponent(button.dataset.claimId) + "/claim", {
+          method: "POST"
+        });
+        setNotice(dashboardNotice, "Đã nhận kết quả và quân đã trở về.", "success");
+        await refreshDashboard();
+      } catch (error) {
+        setNotice(dashboardNotice, error.message, "error");
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("market-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const quantity = Number(form.elements.quantity.value);
+      const pricePerUnit = Number(form.elements.price_per_unit.value);
+      if (!Number.isSafeInteger(quantity) || !Number.isSafeInteger(pricePerUnit)) {
+        setNotice(dashboardNotice, "Số lượng và giá phải là số nguyên dương hợp lệ.", "error");
+        return;
+      }
+
+      const submitButton = form.querySelector("button[type=submit]");
+      submitButton.disabled = true;
+      setNotice(dashboardNotice, "Đang đăng tin bán...", "");
+      try {
+        await apiRequest("/api/market/listings", {
+          method: "POST",
+          body: {
+            resource_type: form.elements.resource_type.value,
+            quantity: quantity,
+            price_per_unit: pricePerUnit
+          }
+        });
+        form.reset();
+        setNotice(dashboardNotice, "Đã ký gửi hàng và đăng tin lên chợ.", "success");
+        await refreshDashboard();
+      } catch (error) {
+        setNotice(dashboardNotice, error.message, "error");
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    marketContainer.addEventListener("click", async function (event) {
+      const cancelButton = event.target.closest("[data-market-cancel-id]");
+      const buyButton = event.target.closest("[data-market-buy-id]");
+      const button = cancelButton || buyButton;
+      if (!button) return;
+
+      const isCancel = Boolean(cancelButton);
+      const listingId = isCancel ? cancelButton.dataset.marketCancelId : buyButton.dataset.marketBuyId;
+      const confirmMessage = isCancel
+        ? "Hủy tin này và hoàn lại hàng đã ký gửi?"
+        : "Mua trọn tin này với giá " + formatNumber(buyButton.dataset.marketTotal) + " LINH_THACH?";
+      if (!window.confirm(confirmMessage)) return;
+
+      button.disabled = true;
+      setNotice(dashboardNotice, isCancel ? "Đang hủy tin..." : "Đang mua hàng...", "");
+      try {
+        await apiRequest("/api/market/listings/" + encodeURIComponent(listingId) + (isCancel ? "/cancel" : "/buy"), {
+          method: "POST"
+        });
+        setNotice(dashboardNotice, isCancel ? "Đã hủy tin và hoàn hàng." : "Mua hàng thành công; hàng đã vào kho.", "success");
+        await refreshDashboard();
+      } catch (error) {
+        setNotice(dashboardNotice, error.message, "error");
+        button.disabled = false;
+      }
+    });
+
+    countdownTimer = window.setInterval(updateCountdowns, 1000);
+  </script>
+</body>
+</html>
