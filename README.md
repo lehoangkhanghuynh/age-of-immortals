@@ -332,3 +332,6 @@ Khi đăng bán, server khóa tài nguyên và trừ số hàng khỏi kho ngay 
 | Lỗi thiếu `DATABASE_URL` hoặc `JWT_SECRET` | Tạo file `server/.env` với cả hai biến như phần Cấu hình |
 | `linker 'link.exe' not found` | Cài Visual Studio Build Tools (C++) |
 | Build chậm / lỗi khóa file khi repo nằm trong OneDrive | Tạm dừng đồng bộ OneDrive hoặc dời repo ra `C:\dev` |
+
+
+[![Architecture diagram of lehoangkhanghuynh/age-of-immortals](https://gitdiagram.com/lehoangkhanghuynh/age-of-immortals/diagram.png)](https://gitdiagram.com/lehoangkhanghuynh/age-of-immortals?utm_source=readme&utm_medium=picture)
