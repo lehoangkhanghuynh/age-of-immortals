@@ -1,0 +1,29 @@
+# Server (Maven / IDE)
+target/
+.idea/
+*.iml
+.vscode/
+.mvn/wrapper/maven-wrapper.jar
+
+# Secrets
+.env
+*.pem
+
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Uu]serSettings/
+[Bb]uild/
+[Bb]uilds/
+MemoryCaptures/
+*.csproj
+*.sln
+*.pidb
+*.suo
+
+# Logs / OS
+*.log
+.DS_Store
+Thumbs.db
