@@ -35,7 +35,7 @@ age-of-immortals/
 ├── server/                    # Server Rust
 │   ├── Cargo.toml
 │   ├── .env                   # DATABASE_URL, JWT_SECRET (không commit)
-│   ├── migrations/            # File .sql theo thứ tự: 0001_... đến 0004_...
+│   ├── migrations/            # File .sql theo thứ tự: 0001_... đến 0007_...
 │   └── src/
 │       ├── main.rs            # Khởi động server và khai báo routes
 │       ├── auth.rs            # Đăng ký, đăng nhập, xác thực JWT, /api/me
@@ -44,6 +44,8 @@ age-of-immortals/
 │       ├── market.rs         # Routes Chợ Linh Thú
 │       ├── training.rs        # Routes huấn luyện quân
 │       ├── training_service.rs # Logic huấn luyện quân
+│       ├── research.rs        # Routes nghiên cứu
+│       ├── research_service.rs # Logic nghiên cứu
 │       └── error.rs           # Lỗi API
 └── client/
     └── AgeOfImmortals/        # Bevy desktop client với giao diện game 2D thử nghiệm
@@ -82,7 +84,7 @@ Tinh thể là một loại quặng (nằm trong bảng `resources`, `rate_per_h
 
 ### Công trình
 
-Tông Môn Đại Điện (Town Hall), Linh Điền, Linh Mộc Viên, Thiết Quặng Trường, Kiếm Các, Pháp Các, Thể Tu Đường, Tàng Bảo Các (kho), Giao Dịch Phường (mở Chợ Linh Thú). Cấp tối đa MVP: 10. Chi phí nâng cấp dùng **nhiều loại tài nguyên**: cấp thấp dùng tài nguyên cơ bản, cấp cao mới đòi quặng, linh thạch, tinh thể.
+Tông Môn Đại Điện (Town Hall), Linh Điền, Linh Mộc Viên, Thiết Quặng Trường, Kiếm Các, Pháp Các, Thể Tu Đường, Tàng Bảo Các (kho), Tàng Kinh Các (nghiên cứu), Giao Dịch Phường (mở Chợ Linh Thú), Tòa Chiêu Mộ và Bệnh Viện. Kiếm Các, Pháp Các và Thể Tu Đường mở bảng huấn luyện đúng loại quân. Tòa Chiêu Mộ dùng để chiêu mộ tướng. Bệnh Viện giảm thời gian hồi phục quân bị thương 5% mỗi cấp (cấp 1 hồi theo thời gian cơ bản); không giới hạn giường trong MVP. Cấp tối đa MVP: 10. Chi phí nâng cấp dùng **nhiều loại tài nguyên**: cấp thấp dùng tài nguyên cơ bản, cấp cao mới đòi quặng, linh thạch, tinh thể.
 
 Chi phí và thời gian nâng cấp MVP được cấu hình trong `server/src/game_balance.rs`. Với cấp đích `n`: `LINH_COC = 25n²`, `LINH_MOC = 20n²`; từ cấp 5 thêm `QUANG_THIET = 50(n−4)²`, từ cấp 7 thêm `LINH_THACH = 25(n−6)²`, từ cấp 9 thêm `TINH_THE = 10(n−8)²`. Thời gian nâng cấp là `30n²` giây. Khi bắt đầu, cấp được chuyển sang cấp đích và `upgrade_finish_at` đánh dấu thời điểm hoàn tất; không thể bắt đầu lần nâng cấp tiếp theo trước thời điểm đó.
 
@@ -98,7 +100,25 @@ Lưới 200×200. Mỗi ô: trống, thành người chơi, mỏ tài nguyên, h
 
 Server tính `arrive_at = now + khoảng cách / tốc độ chậm nhất`. Lưu `arrive_at`, `return_at` trong DB.
 
-MVP có API xem quân/bản đồ, gửi hành quân thu thập hoặc săn, nhận kết quả khi quân trở về, và huấn luyện quân. Mỗi thành bắt đầu với 20 quân mỗi loại; mỏ được trừ trữ lượng khi gửi quân, phần thưởng được cộng vào tài nguyên khi nhận kết quả. Huấn luyện tối đa 100 quân mỗi đợt; mỗi quân tốn 10 `LINH_COC` + 5 `LINH_MOC`, mất 10 giây. Mỗi thành chỉ có một đợt huấn luyện chưa nhận; khi hoàn tất, người chơi nhận quân qua API. Quân không bị tiêu hao.
+MVP có API xem quân/bản đồ, gửi hành quân thu thập hoặc săn, nhận kết quả khi quân trở về, và huấn luyện quân. Mỗi thành bắt đầu với 20 quân mỗi loại; mỏ được trừ trữ lượng khi gửi quân, phần thưởng được cộng vào tài nguyên khi nhận kết quả. Kiếm Các chỉ huấn luyện Kiếm tu, Pháp Các chỉ huấn luyện Pháp tu, Thể Tu Đường chỉ huấn luyện Thể tu; server xác thực nhà huấn luyện và loại quân. Huấn luyện tối đa 100 quân mỗi đợt; mỗi quân tốn 10 `LINH_COC` + 5 `LINH_MOC`, mất 10 giây. Mỗi thành chỉ có một đợt huấn luyện chưa nhận; khi hoàn tất, người chơi nhận quân qua API. Quân không bị tiêu hao.
+
+Nghiên cứu có hai nhánh, cấp 0–10: Khai Thác tăng sức chứa thu thập 5% mỗi cấp; Cường Binh tăng sức mạnh săn 5% mỗi cấp. Một thành chỉ có một nghiên cứu chưa nhận. Chi phí dùng công thức nâng cấp công trình theo cấp đích `n`, thời gian `30n²` giây; hiệu ứng có hiệu lực sau khi nhận nghiên cứu. Các thao tác được xử lý trong transaction.
+
+### Bệnh Viện, thương tích và Hộp Thư
+
+- Migration `0007` thêm cấp mỏ 1–10, thời lượng hoạt động hành quân, quân bị thương, Bệnh Viện, thư và ticket hỗ trợ.
+- Hành quân đào giữ trước toàn bộ lượng quặng theo sức chứa đội quân. Thời lượng đào được tính theo `ceil(số lượng × 60 / (tổng số lính × 100 × cấp mỏ))`, tối thiểu 10 giây.
+- Khi săn thắng, 10% quân bị thương; khi thua, 30%. Không có lính chết vĩnh viễn. Quân bị thương tự hồi sau 10 phút, giảm 5% mỗi cấp Bệnh Viện; hồi phục được xử lý lười khi xem quân hoặc bắt đầu hành quân.
+- Hộp thư lưu báo cáo săn/đào và thông báo hệ thống. Ticket CSKH được lưu riêng, trạng thái/phản hồi hiển thị nếu có; MVP chưa có giao diện nhân viên phản hồi.
+- UI có bốn danh mục: Hệ Thống, Chiến Tích, Thông Báo và Hỗ trợ CSKH. API cần JWT: `GET /api/mail`, `POST /api/mail/{mail_id}/read`, `POST /api/mail/support`.
+
+### Tướng, Linh thú, Túi trữ vật và Chat
+
+- Tướng được chiêu mộ tại Tòa Chiêu Mộ, tốn 100 `LINH_THACH`, tối đa 10 tướng mỗi thành. Tướng tham gia một hành quân và tăng 10% chỉ số hành quân.
+- Thắng khi săn yêu thú sẽ thu phục một Linh thú cùng hệ/cấp với yêu thú; mỗi cấp Linh thú tăng 2% chỉ số hành quân. Tướng và Linh thú đang đi hành quân sẽ bị khóa khỏi nhiệm vụ khác.
+- Túi trữ vật hiển thị tài nguyên, Yêu đan từ săn yêu thú, tướng và Linh thú của thành.
+- Chat toàn server yêu cầu JWT, giới hạn 300 ký tự mỗi tin và lưu 100 tin gần nhất. Client tải tin mới theo chu kỳ khi khung chat đang mở.
+- Migration `0006` thêm các bảng Tướng, Linh thú, vật phẩm, chat và liên kết đồng hành với hành quân.
 
 ### Chợ Linh Thú
 
@@ -127,11 +147,17 @@ MVP có API xem quân/bản đồ, gửi hành quân thu thập hoặc săn, nh�
 - [x] Dashboard web local để đăng nhập, xem dữ liệu và thử nâng cấp công trình
 - [x] API và dashboard cho quân đội, bản đồ, thu thập mỏ, săn yêu thú và nhận kết quả hành quân
 - [x] API huấn luyện quân: chi phí, thời gian, hàng đợi theo thành và nhận quân sau khi hoàn tất
+- [x] API nghiên cứu Khai Thác/Cường Binh, hàng đợi, chi phí/thời gian và hiệu ứng lên hành quân
 - [x] API và dashboard Chợ Linh Thú: đăng/hủy tin, mua trọn tin, phí 5% bị hủy và ghi log
-- [x] Bevy client desktop: đăng nhập, nâng cấp công trình, điều quân/nhận thưởng, huấn luyện và giao dịch; giao diện 2D prototype phong cách tiên hiệp cho thành trì và bản đồ lân cận
+- [x] Bevy client desktop: đăng nhập, nâng cấp công trình, điều quân/nhận thưởng, huấn luyện đúng loại theo ba nhà, nghiên cứu; nút quả địa cầu mở bản đồ thế giới
+- [x] Tướng chiêu mộ tại Tòa Chiêu Mộ; Linh thú thu phục khi thắng yêu thú; đồng hành được gán vào hành quân
+- [x] Túi trữ vật hiển thị tài nguyên/vật phẩm/đồng hành; chat toàn server qua REST polling
+- [x] Bevy client có nút Tướng/Túi/Linh thú/Chat ở góc dưới trái cả màn thành và bản đồ
+- [x] Thời gian đào theo cấp mỏ và số lượng; săn yêu thú gây thương tích có hồi phục tại Bệnh Viện
+- [x] Hộp thư có danh mục Hệ Thống, Chiến Tích, Thông Báo và Hỗ trợ CSKH trên Bevy client
 
 Cập nhật danh sách này khi hoàn thành mỗi mục.
 
 ## 8. Ngoài phạm vi MVP
 
-Liên minh, chat, xếp hạng, tướng (hero), tấn công thành người chơi, mua một phần ở chợ, nạp tiền. Không làm trừ khi được yêu cầu.
+Liên minh, chat riêng, xếp hạng, tấn công thành người chơi, mua một phần ở chợ, nạp tiền. Không làm trừ khi được yêu cầu.

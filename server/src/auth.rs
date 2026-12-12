@@ -155,8 +155,8 @@ pub async fn register(
         .bind(MAP_SIZE as f64)
         .fetch_optional(&mut *tx)
         .await?;
-        if row.is_some() {
-            placed = Some(row.unwrap());
+        if let Some(row) = row {
+            placed = Some(row);
             break;
         }
     }
@@ -179,6 +179,41 @@ pub async fn register(
         .bind(city_id)
         .execute(&mut *tx)
         .await?;
+
+    for building_type in [
+        "SWORD_HALL",
+        "SPELL_HALL",
+        "BODY_HALL",
+        "RESEARCH_HALL",
+        "RECRUITMENT_TOWER",
+        "HOSPITAL",
+    ] {
+        sqlx::query("INSERT INTO buildings (city_id, type, level) VALUES ($1, $2, 1)")
+            .bind(city_id)
+            .bind(building_type)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    sqlx::query(
+            "INSERT INTO mailbox_messages (city_id, category, subject, body)
+             VALUES ($1, 'SYSTEM', 'Chào mừng đến với tiên môn',
+                     'Hộp thư lưu chiến tích, thông báo và yêu cầu hỗ trợ. Bệnh Viện tự động chữa quân bị thương.')",
+    )
+    .bind(city_id)
+    .execute(&mut *tx)
+    .await?;
+
+    for research_type in ["GATHERING", "MILITARY"] {
+        sqlx::query(
+            "INSERT INTO city_research (city_id, research_type, level)
+             VALUES ($1, $2, 0)",
+        )
+        .bind(city_id)
+        .bind(research_type)
+        .execute(&mut *tx)
+        .await?;
+    }
 
     for unit_type in UnitType::ALL {
         sqlx::query(

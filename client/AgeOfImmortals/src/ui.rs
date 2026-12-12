@@ -21,7 +21,7 @@ const GAME_SCREENS: [(GameScreen, &str, &str); 6] = [
     (GameScreen::Army, "Quân đội", "/api/armies"),
     (GameScreen::Expeditions, "Hành quân", "/api/expeditions"),
     (GameScreen::Market, "Chợ Linh Thú", "/api/market"),
-    (GameScreen::Training, "Huấn luyện", "/api/training"),
+    (GameScreen::Research, "Nghiên cứu", "/api/research"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -32,6 +32,19 @@ enum GameScreen {
     Expeditions,
     Market,
     Training,
+    Research,
+    Heroes,
+    Inventory,
+    SpiritBeasts,
+    Hospital,
+    Mailbox,
+}
+
+fn city_grid_layout(rect: egui::Rect) -> (f32, f32, egui::Pos2) {
+    let tile_w = (rect.width() / 8.5).min(rect.height() / 5.3).max(30.0);
+    let tile_h = tile_w * 0.48;
+    let origin = egui::pos2(rect.center().x, rect.top() + rect.height() * 0.20);
+    (tile_w, tile_h, origin)
 }
 
 #[derive(Resource)]
@@ -50,15 +63,34 @@ pub struct DashboardState {
     expeditions: Option<Value>,
     market: Option<Value>,
     training: Option<Value>,
+    research: Option<Value>,
+    heroes: Option<Value>,
+    spirit_beasts: Option<Value>,
+    inventory: Option<Value>,
+    chat: Option<Value>,
+    mailbox: Option<Value>,
     screen: GameScreen,
     selected_node: Option<i64>,
     dispatch_units: [i32; 3],
+    selected_hero_id: Option<i64>,
+    selected_spirit_beast_id: Option<i64>,
+    recruit_hero_type: String,
     training_unit_type: String,
+    training_building_id: Option<i64>,
     training_count: i32,
+    research_type: String,
+    chat_open: bool,
+    chat_input: String,
+    chat_poll_at: f64,
+    mail_category: String,
+    support_subject: String,
+    support_message: String,
     market_resource_type: String,
     market_quantity: i64,
     market_price: i64,
     font_initialized: bool,
+    logo_initialized: bool,
+    logo: Option<egui::TextureHandle>,
 }
 
 impl Default for DashboardState {
@@ -78,15 +110,34 @@ impl Default for DashboardState {
             expeditions: None,
             market: None,
             training: None,
+            research: None,
+            heroes: None,
+            spirit_beasts: None,
+            inventory: None,
+            chat: None,
+            mailbox: None,
             screen: GameScreen::City,
             selected_node: None,
             dispatch_units: [1, 0, 0],
+            selected_hero_id: None,
+            selected_spirit_beast_id: None,
+            recruit_hero_type: "SWORD_TU".into(),
             training_unit_type: "SWORD_TU".into(),
+            training_building_id: None,
             training_count: 1,
+            research_type: "GATHERING".into(),
+            chat_open: false,
+            chat_input: String::new(),
+            chat_poll_at: 0.0,
+            mail_category: "SYSTEM".into(),
+            support_subject: String::new(),
+            support_message: String::new(),
             market_resource_type: "QUANG_THIET".into(),
             market_quantity: 1,
             market_price: 1,
             font_initialized: false,
+            logo_initialized: false,
+            logo: None,
         }
     }
 }
@@ -101,6 +152,13 @@ pub fn draw_dashboard(
         state.font_initialized = true;
         if let Err(error) = load_windows_font(context) {
             state.status = error;
+        }
+    }
+    if !state.logo_initialized {
+        state.logo_initialized = true;
+        match load_game_logo(context) {
+            Ok(logo) => state.logo = Some(logo),
+            Err(error) => state.status = error,
         }
     }
 
@@ -128,6 +186,7 @@ pub fn draw_dashboard(
                 draw_game_screen(ui, &mut state, &api);
                 ui.add_space(6.0);
                 draw_navigation(ui, &mut state, &api);
+                draw_global_chat_overlay(context, &mut state, &api);
             } else {
                 draw_login_screen(ui, &mut state, &api);
             }
@@ -187,6 +246,16 @@ fn load_windows_font(context: &egui::Context) -> Result<(), String> {
     ))
 }
 
+fn load_game_logo(context: &egui::Context) -> Result<egui::TextureHandle, String> {
+    let bytes = include_bytes!("../../../dev-dashboard/assets/logo.png");
+    let decoded = image::load_from_memory(bytes)
+        .map_err(|error| format!("Không đọc được ảnh logo game: {error}"))?
+        .to_rgba8();
+    let size = [decoded.width() as usize, decoded.height() as usize];
+    let image = egui::ColorImage::from_rgba_unmultiplied(size, decoded.as_raw());
+    Ok(context.load_texture("age-of-immortals-logo", image, egui::TextureOptions::LINEAR))
+}
+
 fn draw_header(ui: &mut egui::Ui, state: &mut DashboardState) {
     egui::Frame::new()
         .fill(Color32::from_rgb(24, 34, 52))
@@ -199,24 +268,22 @@ fn draw_header(ui: &mut egui::Ui, state: &mut DashboardState) {
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 let (badge_rect, _) =
-                    ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
+                    ui.allocate_exact_size(egui::vec2(58.0, 58.0), egui::Sense::hover());
                 let badge = ui.painter();
-                badge.circle_filled(badge_rect.center(), 19.0, Color32::from_rgb(79, 58, 97));
-                badge.circle_stroke(
-                    badge_rect.center(),
-                    18.0,
-                    egui::Stroke::new(2.0, Color32::from_rgb(236, 195, 115)),
-                );
-                paint_polygon(
-                    badge,
-                    vec![
-                        egui::pos2(badge_rect.center().x, badge_rect.top() + 8.0),
-                        egui::pos2(badge_rect.right() - 9.0, badge_rect.center().y),
-                        egui::pos2(badge_rect.center().x, badge_rect.bottom() - 8.0),
-                        egui::pos2(badge_rect.left() + 9.0, badge_rect.center().y),
-                    ],
-                    Color32::from_rgb(239, 211, 151),
-                );
+                if let Some(logo) = state.logo.as_ref() {
+                    badge.image(
+                        logo.id(),
+                        badge_rect,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
+                    badge.rect_stroke(
+                        badge_rect,
+                        egui::CornerRadius::same(6),
+                        egui::Stroke::new(1.0, Color32::from_rgb(236, 195, 115)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
                 ui.vertical(|ui| {
                     ui.heading(
                         egui::RichText::new("AGE OF IMMORTALS")
@@ -334,6 +401,7 @@ fn draw_resource_bar(ui: &mut egui::Ui, profile: &Option<Value>) {
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
+                let card_width = (ui.available_width() - 32.0) / 5.0;
                 for (resource_type, label, color) in [
                     ("LINH_COC", "Linh cốc", Color32::from_rgb(151, 206, 117)),
                     ("LINH_MOC", "Linh mộc", Color32::from_rgb(116, 187, 131)),
@@ -355,13 +423,15 @@ fn draw_resource_bar(ui: &mut egui::Ui, profile: &Option<Value>) {
                         .map(format_amount)
                         .unwrap_or_else(|| "—".into());
                     ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width() / 5.0, 36.0),
+                        egui::vec2(card_width, 42.0),
                         egui::Layout::left_to_right(egui::Align::Center),
                         |ui| {
-                            ui.label(egui::RichText::new("●").color(color));
+                            ui.label(egui::RichText::new("●").size(17.0).color(color));
                             ui.vertical(|ui| {
                                 ui.small(label);
-                                ui.label(egui::RichText::new(amount).strong().color(color));
+                                ui.label(
+                                    egui::RichText::new(amount).strong().size(15.0).color(color),
+                                );
                             });
                         },
                     );
@@ -415,6 +485,611 @@ fn draw_game_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
         GameScreen::Expeditions => draw_expeditions_screen(ui, state, api),
         GameScreen::Market => draw_market_screen(ui, state, api),
         GameScreen::Training => draw_training_screen(ui, state, api),
+        GameScreen::Research => draw_research_screen(ui, state, api),
+        GameScreen::Heroes => draw_heroes_screen(ui, state, api),
+        GameScreen::Inventory => draw_inventory_screen(ui, state),
+        GameScreen::SpiritBeasts => draw_spirit_beasts_screen(ui, state),
+        GameScreen::Hospital => draw_hospital_screen(ui, state, api),
+        GameScreen::Mailbox => draw_mailbox_screen(ui, state, api),
+    }
+}
+
+fn activate_game_screen(state: &mut DashboardState, api: &ApiChannels, screen: GameScreen) {
+    state.screen = screen;
+    let path = match screen {
+        GameScreen::Heroes => Some("/api/heroes"),
+        GameScreen::Inventory => Some("/api/inventory"),
+        GameScreen::SpiritBeasts => Some("/api/spirit-beasts"),
+        GameScreen::Hospital => Some("/api/armies"),
+        GameScreen::Mailbox => Some("/api/mail"),
+        _ => None,
+    };
+    if let Some(path) = path {
+        enqueue_get(state, api, path);
+    }
+}
+
+fn draw_bottom_game_controls(ui: &mut egui::Ui, rect: egui::Rect) -> (Option<GameScreen>, bool) {
+    let mut open_screen = None;
+    let mut toggle_chat = false;
+    for (index, (icon, label, screen)) in [
+        ("🌟", "Tướng", GameScreen::Heroes),
+        ("🎒", "Túi trữ vật", GameScreen::Inventory),
+        ("🐉", "Linh thú", GameScreen::SpiritBeasts),
+        ("💬", "Chat toàn server", GameScreen::City),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let button_rect = egui::Rect::from_min_size(
+            egui::pos2(
+                rect.left() + 14.0 + index as f32 * 56.0,
+                rect.bottom() - 68.0,
+            ),
+            egui::vec2(48.0, 48.0),
+        );
+        if ui
+            .put(
+                button_rect,
+                egui::Button::new(egui::RichText::new(icon).size(23.0))
+                    .fill(Color32::from_rgb(35, 44, 60))
+                    .stroke(egui::Stroke::new(1.5, Color32::from_rgb(226, 190, 116)))
+                    .corner_radius(egui::CornerRadius::same(24)),
+            )
+            .on_hover_text(label)
+            .clicked()
+        {
+            if label == "Chat toàn server" {
+                toggle_chat = true;
+            } else {
+                open_screen = Some(screen);
+            }
+        }
+    }
+    (open_screen, toggle_chat)
+}
+
+fn draw_mailbox_button(ui: &mut egui::Ui, rect: egui::Rect) -> bool {
+    let button_rect = egui::Rect::from_min_size(
+        egui::pos2(rect.right() - 70.0, rect.bottom() - 132.0),
+        egui::vec2(48.0, 48.0),
+    );
+    ui.put(
+        button_rect,
+        egui::Button::new(egui::RichText::new("✉").size(23.0))
+            .fill(Color32::from_rgb(35, 44, 60))
+            .stroke(egui::Stroke::new(1.5, Color32::from_rgb(226, 190, 116)))
+            .corner_radius(egui::CornerRadius::same(24)),
+    )
+    .on_hover_text("Mở hộp thư")
+    .clicked()
+}
+
+fn draw_companion_selectors(
+    ui: &mut egui::Ui,
+    selected_hero_id: &mut Option<i64>,
+    selected_spirit_beast_id: &mut Option<i64>,
+    heroes: Option<&Value>,
+    spirit_beasts: Option<&Value>,
+) {
+    let available_heroes = heroes
+        .and_then(|value| value["heroes"].as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter(|hero| hero["is_available"].as_bool() == Some(true))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    egui::ComboBox::from_id_salt("expedition-hero")
+        .selected_text(
+            available_heroes
+                .iter()
+                .find(|hero| hero["id"].as_i64() == *selected_hero_id)
+                .and_then(|hero| hero["display_name"].as_str())
+                .unwrap_or("Không mang tướng"),
+        )
+        .show_ui(ui, |ui| {
+            ui.selectable_value(selected_hero_id, None, "Không mang tướng");
+            for hero in available_heroes {
+                if let (Some(id), Some(name)) = (hero["id"].as_i64(), hero["display_name"].as_str())
+                {
+                    ui.selectable_value(selected_hero_id, Some(id), name);
+                }
+            }
+        });
+
+    let available_beasts = spirit_beasts
+        .and_then(|value| value["spirit_beasts"].as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter(|beast| beast["is_available"].as_bool() == Some(true))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    egui::ComboBox::from_id_salt("expedition-spirit-beast")
+        .selected_text(
+            available_beasts
+                .iter()
+                .find(|beast| beast["id"].as_i64() == *selected_spirit_beast_id)
+                .and_then(|beast| beast["display_name"].as_str())
+                .unwrap_or("Không mang linh thú"),
+        )
+        .show_ui(ui, |ui| {
+            ui.selectable_value(selected_spirit_beast_id, None, "Không mang linh thú");
+            for beast in available_beasts {
+                if let (Some(id), Some(name)) =
+                    (beast["id"].as_i64(), beast["display_name"].as_str())
+                {
+                    ui.selectable_value(selected_spirit_beast_id, Some(id), name);
+                }
+            }
+        });
+}
+
+fn draw_heroes_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
+    ui.heading("Tướng");
+    ui.label("Chiêu mộ tướng tại Tòa Chiêu Mộ. Mỗi tướng tăng 10% sức mạnh hành quân.");
+    ui.add_space(8.0);
+    egui::Frame::new()
+        .fill(Color32::from_rgb(25, 39, 49))
+        .corner_radius(egui::CornerRadius::same(10))
+        .inner_margin(egui::Margin::same(12))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Linh hệ:");
+                egui::ComboBox::from_id_salt("recruit-hero-type")
+                    .selected_text(match state.recruit_hero_type.as_str() {
+                        "SPELL_TU" => "Pháp Tướng",
+                        "BODY_TU" => "Thể Tướng",
+                        _ => "Kiếm Tướng",
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut state.recruit_hero_type,
+                            "SWORD_TU".into(),
+                            "Kiếm Tướng",
+                        );
+                        ui.selectable_value(
+                            &mut state.recruit_hero_type,
+                            "SPELL_TU".into(),
+                            "Pháp Tướng",
+                        );
+                        ui.selectable_value(
+                            &mut state.recruit_hero_type,
+                            "BODY_TU".into(),
+                            "Thể Tướng",
+                        );
+                    });
+                if ui.button("Chiêu mộ · 100 Linh thạch").clicked() {
+                    let body = serde_json::json!({ "hero_type": state.recruit_hero_type });
+                    post_json(
+                        state,
+                        api,
+                        "/api/heroes/recruit",
+                        body,
+                        "Đã chiêu mộ tướng.",
+                        &["/api/heroes", "/api/inventory", "/api/me"],
+                    );
+                }
+            });
+        });
+
+    ui.add_space(8.0);
+    ui.heading("Tướng trong thành");
+    if let Some(heroes) = state
+        .heroes
+        .as_ref()
+        .and_then(|value| value["heroes"].as_array())
+    {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for hero in heroes {
+                let name = hero["display_name"].as_str().unwrap_or("Tướng");
+                let level = hero["level"].as_i64().unwrap_or_default();
+                let status = if hero["is_available"].as_bool() == Some(true) {
+                    "Sẵn sàng"
+                } else {
+                    "Đang theo hành quân"
+                };
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(25, 39, 49))
+                    .corner_radius(egui::CornerRadius::same(8))
+                    .inner_margin(egui::Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new("✦").color(Color32::from_rgb(240, 198, 112)),
+                            );
+                            ui.strong(name);
+                            ui.label(format!("Cấp {level}"));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(status);
+                                },
+                            );
+                        });
+                    });
+            }
+        });
+    } else {
+        ui.label("Đang tải danh sách tướng...");
+    }
+}
+
+fn draw_spirit_beasts_screen(ui: &mut egui::Ui, state: &DashboardState) {
+    ui.heading("Linh thú");
+    ui.label(
+        "Linh thú được thu phục khi săn yêu thú thành công; mỗi cấp tăng 2% sức chứa hành quân.",
+    );
+    ui.add_space(8.0);
+    if let Some(beasts) = state
+        .spirit_beasts
+        .as_ref()
+        .and_then(|value| value["spirit_beasts"].as_array())
+    {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for beast in beasts {
+                let name = beast["display_name"].as_str().unwrap_or("Linh thú");
+                let level = beast["level"].as_i64().unwrap_or_default();
+                let status = if beast["is_available"].as_bool() == Some(true) {
+                    "Sẵn sàng"
+                } else {
+                    "Đang theo hành quân"
+                };
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(25, 39, 49))
+                    .corner_radius(egui::CornerRadius::same(8))
+                    .inner_margin(egui::Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("🐉").size(22.0));
+                            ui.strong(name);
+                            ui.label(format!("Cấp {level}"));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(status);
+                                },
+                            );
+                        });
+                    });
+            }
+        });
+    } else {
+        ui.label("Chưa có linh thú. Hãy săn yêu thú ngoài bản đồ.");
+    }
+}
+
+fn draw_inventory_screen(ui: &mut egui::Ui, state: &DashboardState) {
+    ui.heading("Túi trữ vật");
+    ui.label("Tài nguyên, vật phẩm và các nhân vật thuộc thành.");
+    ui.add_space(8.0);
+    let Some(inventory) = state.inventory.as_ref() else {
+        ui.label("Đang tải túi trữ vật...");
+        return;
+    };
+
+    ui.heading("Tài nguyên");
+    if let Some(resources) = inventory["resources"].as_array() {
+        for resource in resources {
+            ui.label(format!(
+                "{} · {}",
+                resource_label(resource["type"].as_str().unwrap_or("")),
+                format_amount(resource["amount"].as_f64().unwrap_or_default())
+            ));
+        }
+    }
+    ui.add_space(8.0);
+    ui.heading("Vật phẩm");
+    if let Some(items) = inventory["items"].as_array() {
+        if items.is_empty() {
+            ui.label("Chưa có vật phẩm.");
+        }
+        for item in items {
+            ui.label(format!(
+                "{} · {}",
+                item["display_name"].as_str().unwrap_or("Vật phẩm"),
+                item["quantity"].as_i64().unwrap_or_default()
+            ));
+        }
+    }
+    ui.add_space(8.0);
+    ui.heading("Tướng và linh thú");
+    ui.label(format!(
+        "Tướng: {} · Linh thú: {}",
+        inventory["heroes"].as_array().map_or(0, Vec::len),
+        inventory["spirit_beasts"].as_array().map_or(0, Vec::len)
+    ));
+}
+
+fn toggle_global_chat(state: &mut DashboardState) {
+    state.chat_open = !state.chat_open;
+    if state.chat_open {
+        state.chat_poll_at = 0.0;
+    }
+}
+
+fn draw_global_chat_overlay(
+    context: &egui::Context,
+    state: &mut DashboardState,
+    api: &ApiChannels,
+) {
+    if !state.chat_open {
+        return;
+    }
+
+    let now = context.input(|input| input.time);
+    if now >= state.chat_poll_at {
+        enqueue_get(state, api, "/api/chat");
+        state.chat_poll_at = now + 5.0;
+    }
+
+    let content_rect = context.content_rect();
+    let mut close_chat = false;
+    let mut send_message = false;
+    egui::Area::new(egui::Id::new("global-chat-overlay"))
+        .fixed_pos(egui::pos2(
+            content_rect.left() + 16.0,
+            (content_rect.bottom() - 300.0).max(content_rect.top() + 16.0),
+        ))
+        .order(egui::Order::Foreground)
+        .show(context, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(19, 28, 43))
+                .stroke(egui::Stroke::new(1.0, Color32::from_rgb(226, 190, 116)))
+                .corner_radius(egui::CornerRadius::same(10))
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.set_width(320.0);
+                    ui.horizontal(|ui| {
+                        ui.heading("Chat toàn server");
+                        if ui.small_button("×").clicked() {
+                            close_chat = true;
+                        }
+                    });
+                    egui::ScrollArea::vertical()
+                        .max_height(190.0)
+                        .stick_to_bottom(true)
+                        .show(ui, |ui| {
+                            if let Some(messages) = state
+                                .chat
+                                .as_ref()
+                                .and_then(|value| value["messages"].as_array())
+                            {
+                                for message in messages {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.strong(message["username"].as_str().unwrap_or("Tu sĩ"));
+                                        ui.label(message["message"].as_str().unwrap_or(""));
+                                    });
+                                }
+                            } else {
+                                ui.label("Đang tải tin nhắn...");
+                            }
+                        });
+                    ui.horizontal(|ui| {
+                        let input = ui.add(
+                            egui::TextEdit::singleline(&mut state.chat_input)
+                                .hint_text("Nhập tin nhắn...")
+                                .desired_width(230.0),
+                        );
+                        send_message = ui.button("Gửi").clicked()
+                            || (input.lost_focus()
+                                && ui.input(|input| input.key_pressed(egui::Key::Enter)));
+                    });
+                });
+        });
+    if close_chat {
+        state.chat_open = false;
+    } else if send_message {
+        let message = state.chat_input.trim().to_string();
+        if !message.is_empty() {
+            state.chat_input.clear();
+            post_json(
+                state,
+                api,
+                "/api/chat",
+                serde_json::json!({ "message": message }),
+                "Đã gửi tin nhắn.",
+                &["/api/chat"],
+            );
+        }
+    }
+}
+
+fn draw_hospital_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
+    let hospital_level = state
+        .armies
+        .as_ref()
+        .and_then(|value| value["hospital"]["level"].as_i64())
+        .unwrap_or(1);
+    ui.heading(format!("Bệnh Viện · Cấp {hospital_level}"));
+    ui.label("Quân bị thương tự hồi phục; nâng cấp Bệnh Viện giúp rút ngắn thời gian.");
+    ui.horizontal(|ui| {
+        if ui.button("Làm mới tình trạng").clicked() {
+            enqueue_get(state, api, "/api/armies");
+        }
+        ui.label("Cấp 1: 10 phút · mỗi cấp giảm 5% thời gian hồi.");
+    });
+    ui.separator();
+
+    if let Some(wounded) = state
+        .armies
+        .as_ref()
+        .and_then(|value| value["wounded_units"].as_array())
+    {
+        if wounded.is_empty() {
+            ui.label("Không có quân bị thương.");
+        } else {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                for unit in wounded {
+                    ui.horizontal(|ui| {
+                        ui.strong(unit["display_name"].as_str().unwrap_or("Tu sĩ"));
+                        ui.label(format!(
+                            "{} đang hồi phục",
+                            unit["wounded_count"].as_i64().unwrap_or_default()
+                        ));
+                        ui.label(format!(
+                            "Dự kiến khỏe lại: {}",
+                            unit["recover_at"].as_str().unwrap_or("—")
+                        ));
+                    });
+                }
+            });
+        }
+    } else {
+        ui.label("Đang tải tình trạng quân...");
+    }
+}
+
+fn draw_mailbox_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
+    ui.heading("Hộp Thư");
+    ui.label("Thư hệ thống, chiến tích, thông báo và yêu cầu hỗ trợ CSKH.");
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        for (category, label) in [
+            ("SYSTEM", "Hệ Thống"),
+            ("BATTLE", "Chiến Tích"),
+            ("NOTIFICATION", "Thông Báo"),
+            ("SUPPORT", "Hỗ trợ CSKH"),
+        ] {
+            ui.selectable_value(&mut state.mail_category, category.into(), label);
+        }
+    });
+    ui.separator();
+
+    if state.mail_category == "SUPPORT" {
+        ui.heading("Gửi yêu cầu hỗ trợ");
+        ui.label("Yêu cầu được lưu thành ticket; bộ phận CSKH có thể phản hồi sau.");
+        ui.add(
+            egui::TextEdit::singleline(&mut state.support_subject)
+                .hint_text("Tiêu đề")
+                .desired_width(420.0),
+        );
+        ui.add(
+            egui::TextEdit::multiline(&mut state.support_message)
+                .hint_text("Mô tả vấn đề (tối đa 2.000 ký tự)")
+                .desired_rows(3)
+                .desired_width(520.0),
+        );
+        let mut submit_ticket = false;
+        if ui.button("Gửi yêu cầu").clicked() {
+            submit_ticket = true;
+        }
+        ui.separator();
+        ui.heading("Yêu cầu đã gửi");
+        if let Some(tickets) = state
+            .mailbox
+            .as_ref()
+            .and_then(|value| value["support_tickets"].as_array())
+        {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                if tickets.is_empty() {
+                    ui.label("Chưa có yêu cầu nào.");
+                }
+                for ticket in tickets {
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(25, 39, 49))
+                        .corner_radius(egui::CornerRadius::same(8))
+                        .inner_margin(egui::Margin::same(10))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.strong(ticket["subject"].as_str().unwrap_or("Yêu cầu"));
+                                ui.label(match ticket["status"].as_str().unwrap_or("OPEN") {
+                                    "ANSWERED" => "Đã phản hồi",
+                                    "CLOSED" => "Đã đóng",
+                                    _ => "Đang chờ CSKH",
+                                });
+                            });
+                            ui.label(ticket["message"].as_str().unwrap_or(""));
+                            if let Some(reply) = ticket["staff_reply"].as_str() {
+                                ui.label(format!("Phản hồi CSKH: {reply}"));
+                            }
+                        });
+                }
+            });
+        } else {
+            ui.label("Đang tải yêu cầu hỗ trợ...");
+        }
+        if submit_ticket {
+            let body = serde_json::json!({
+                "subject": &state.support_subject,
+                "message": &state.support_message
+            });
+            post_json(
+                state,
+                api,
+                "/api/mail/support",
+                body,
+                "Đã gửi yêu cầu hỗ trợ.",
+                &["/api/mail"],
+            );
+            state.support_subject.clear();
+            state.support_message.clear();
+        }
+        return;
+    }
+
+    let mailbox = state.mailbox.clone();
+    let mut mark_read = None;
+    if let Some(messages) = mailbox
+        .as_ref()
+        .and_then(|value| value["messages"].as_array())
+    {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            let messages: Vec<_> = messages
+                .iter()
+                .filter(|message| {
+                    message["category"].as_str() == Some(state.mail_category.as_str())
+                })
+                .collect();
+            if messages.is_empty() {
+                ui.label("Danh mục này chưa có thư.");
+            }
+            for message in messages {
+                let id = message["id"].as_i64();
+                let is_read = message["read_at"].as_str().is_some();
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(25, 39, 49))
+                    .corner_radius(egui::CornerRadius::same(8))
+                    .inner_margin(egui::Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            if !is_read {
+                                ui.label(
+                                    egui::RichText::new("●")
+                                        .color(Color32::from_rgb(243, 197, 108)),
+                                );
+                            }
+                            ui.strong(message["subject"].as_str().unwrap_or("Thư"));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if !is_read && ui.button("Đánh dấu đã đọc").clicked() {
+                                        mark_read = id;
+                                    }
+                                },
+                            );
+                        });
+                        ui.label(message["body"].as_str().unwrap_or(""));
+                        ui.small(message["created_at"].as_str().unwrap_or(""));
+                    });
+                ui.add_space(5.0);
+            }
+        });
+    } else {
+        ui.label("Đang tải thư...");
+    }
+
+    if let Some(mail_id) = mark_read {
+        post_empty(
+            state,
+            api,
+            &format!("/api/mail/{mail_id}/read"),
+            "Đã đánh dấu thư đã đọc.",
+            &["/api/mail"],
+        );
     }
 }
 
@@ -435,14 +1110,176 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
     });
 
     let buildings = state.buildings.clone();
+    let mut open_training = None;
+    let mut open_world_map = false;
+    let mut open_research = false;
+    let mut open_screen = None;
+    let mut open_mailbox = false;
+    let mut toggle_chat = false;
     draw_scene_with_sidebar(
         ui,
         |scene_ui, rect| {
             paint_city(scene_ui.painter_at(rect), rect);
+            let (tile_w, tile_h, origin) = city_grid_layout(rect);
+            for (grid_x, grid_y, name, building_type, unit_type) in [
+                (6, 2, "Kiếm Các", "SWORD_HALL", "SWORD_TU"),
+                (2, 6, "Pháp Các", "SPELL_HALL", "SPELL_TU"),
+                (6, 6, "Thể Tu Đường", "BODY_HALL", "BODY_TU"),
+            ] {
+                let center = iso_center(origin, tile_w, tile_h, grid_x, grid_y);
+                let hotspot = egui::Rect::from_center_size(
+                    egui::pos2(center.x, center.y - tile_w * 0.1),
+                    egui::vec2(tile_w * 1.22, tile_w * 0.92),
+                );
+                let response = scene_ui.interact(
+                    hotspot,
+                    egui::Id::new(("training-hall", unit_type)),
+                    egui::Sense::click(),
+                );
+                let clicked = response.clicked();
+                if response.hovered() {
+                    let painter = scene_ui.painter();
+                    painter.rect_filled(
+                        hotspot,
+                        egui::CornerRadius::same(8),
+                        Color32::from_rgba_unmultiplied(255, 219, 154, 28),
+                    );
+                    painter.rect_stroke(
+                        hotspot,
+                        egui::CornerRadius::same(8),
+                        egui::Stroke::new(2.0, Color32::from_rgb(255, 221, 160)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                response.on_hover_text(format!("Mở {name} để huấn luyện"));
+                if clicked {
+                    let building_id = buildings
+                        .as_ref()
+                        .and_then(|value| value["buildings"].as_array())
+                        .and_then(|items| {
+                            items
+                                .iter()
+                                .find(|building| building["type"].as_str() == Some(building_type))
+                        })
+                        .and_then(|building| building["id"].as_i64());
+                    open_training = Some((unit_type.to_string(), building_id));
+                }
+            }
+
+            let globe_rect = egui::Rect::from_min_size(
+                egui::pos2(rect.right() - 76.0, rect.bottom() - 76.0),
+                egui::vec2(60.0, 60.0),
+            );
+            if scene_ui
+                .put(
+                    globe_rect,
+                    egui::Button::new(egui::RichText::new("🌐").size(28.0))
+                        .fill(Color32::from_rgb(236, 194, 119))
+                        .stroke(egui::Stroke::new(2.0, Color32::from_rgb(92, 63, 42)))
+                        .corner_radius(egui::CornerRadius::same(30)),
+                )
+                .on_hover_text("Mở bản đồ thế giới")
+                .clicked()
+            {
+                open_world_map = true;
+            }
+            if draw_mailbox_button(scene_ui, rect) {
+                open_mailbox = true;
+            }
+            (open_screen, toggle_chat) = draw_bottom_game_controls(scene_ui, rect);
+
+            let research_center = iso_center(origin, tile_w, tile_h, 7, 1);
+            let research_hotspot = egui::Rect::from_center_size(
+                egui::pos2(research_center.x, research_center.y - tile_w * 0.12),
+                egui::vec2(tile_w * 1.1, tile_w * 0.9),
+            );
+            let research_response = scene_ui.interact(
+                research_hotspot,
+                egui::Id::new("research-hall"),
+                egui::Sense::click(),
+            );
+            let clicked = research_response.clicked();
+            if research_response.hovered() {
+                let painter = scene_ui.painter();
+                painter.rect_filled(
+                    research_hotspot,
+                    egui::CornerRadius::same(8),
+                    Color32::from_rgba_unmultiplied(174, 151, 240, 32),
+                );
+                painter.rect_stroke(
+                    research_hotspot,
+                    egui::CornerRadius::same(8),
+                    egui::Stroke::new(2.0, Color32::from_rgb(213, 190, 255)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            research_response.on_hover_text("Mở Tàng Kinh Các để nghiên cứu");
+            if clicked {
+                open_research = true;
+            }
+
+            let recruitment_center = iso_center(origin, tile_w, tile_h, 3, 1);
+            let recruitment_hotspot = egui::Rect::from_center_size(
+                egui::pos2(recruitment_center.x, recruitment_center.y - tile_w * 0.12),
+                egui::vec2(tile_w * 1.1, tile_w * 0.9),
+            );
+            let recruitment_response = scene_ui.interact(
+                recruitment_hotspot,
+                egui::Id::new("recruitment-tower"),
+                egui::Sense::click(),
+            );
+            let clicked = recruitment_response.clicked();
+            if recruitment_response.hovered() {
+                let painter = scene_ui.painter();
+                painter.rect_filled(
+                    recruitment_hotspot,
+                    egui::CornerRadius::same(8),
+                    Color32::from_rgba_unmultiplied(255, 213, 135, 32),
+                );
+                painter.rect_stroke(
+                    recruitment_hotspot,
+                    egui::CornerRadius::same(8),
+                    egui::Stroke::new(2.0, Color32::from_rgb(255, 213, 135)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            recruitment_response.on_hover_text("Mở Tòa Chiêu Mộ để chiêu mộ tướng");
+            if clicked {
+                open_screen = Some(GameScreen::Heroes);
+            }
+
+            let hospital_center = iso_center(origin, tile_w, tile_h, 5, 7);
+            let hospital_hotspot = egui::Rect::from_center_size(
+                egui::pos2(hospital_center.x, hospital_center.y - tile_w * 0.12),
+                egui::vec2(tile_w * 1.1, tile_w * 0.9),
+            );
+            let hospital_response = scene_ui.interact(
+                hospital_hotspot,
+                egui::Id::new("hospital"),
+                egui::Sense::click(),
+            );
+            let clicked = hospital_response.clicked();
+            if hospital_response.hovered() {
+                let painter = scene_ui.painter();
+                painter.rect_filled(
+                    hospital_hotspot,
+                    egui::CornerRadius::same(8),
+                    Color32::from_rgba_unmultiplied(205, 235, 220, 32),
+                );
+                painter.rect_stroke(
+                    hospital_hotspot,
+                    egui::CornerRadius::same(8),
+                    egui::Stroke::new(2.0, Color32::from_rgb(205, 235, 220)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            hospital_response.on_hover_text("Mở Bệnh Viện xem quân thương tích");
+            if clicked {
+                open_screen = Some(GameScreen::Hospital);
+            }
         },
         |panel_ui| {
             panel_ui.heading("Tông môn");
-            panel_ui.label("Các công trình trong thành");
             panel_ui.separator();
             let mut building_to_upgrade = None;
             if let Some(buildings) = buildings
@@ -496,14 +1333,44 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
                 );
             }
             panel_ui.add_space(12.0);
-            panel_ui.label("Chọn mục Bản đồ để xem tài nguyên và yêu thú lân cận.");
+            panel_ui.label("Nhấn Kiếm Các, Pháp Các hoặc Thể Tu Đường trên cảnh thành để mở đúng loại huấn luyện.");
+            panel_ui.label("Nhấn Tàng Kinh Các để mở bảng nghiên cứu.");
+            panel_ui.label("Nhấn Tòa Chiêu Mộ để chiêu mộ tướng.");
+            panel_ui.label("Nhấn Bệnh Viện để xem quân bị thương.");
+            panel_ui.label("Nút quả địa cầu mở bản đồ thế giới.");
         },
     );
+    match open_training {
+        Some((unit_type, Some(building_id))) => {
+            state.training_unit_type = unit_type;
+            state.training_building_id = Some(building_id);
+            state.screen = GameScreen::Training;
+        }
+        Some((_, None)) => {
+            state.status = "Không tìm thấy nhà huấn luyện của thành. Hãy làm mới dữ liệu.".into();
+        }
+        None => {}
+    }
+    if open_world_map {
+        state.screen = GameScreen::Map;
+    }
+    if open_research {
+        state.screen = GameScreen::Research;
+    }
+    if let Some(screen) = open_screen {
+        activate_game_screen(state, api, screen);
+    }
+    if open_mailbox {
+        activate_game_screen(state, api, GameScreen::Mailbox);
+    }
+    if toggle_chat {
+        toggle_global_chat(state);
+    }
 }
 
 fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
     ui.horizontal(|ui| {
-        ui.heading("Bản đồ lân cận");
+        ui.heading("Thế giới bên ngoài");
         if let Some(city) = state.map.as_ref().and_then(|map| map.get("city")) {
             ui.label(format!(
                 "Thành của bạn: ({}, {})",
@@ -512,12 +1379,19 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
             ));
         }
     });
+    ui.label("Mỏ tài nguyên và yêu thú trong vùng xung quanh thành.");
 
     let map = state.map.clone();
     let selected_node = &mut state.selected_node;
     let dispatch_units = &mut state.dispatch_units;
+    let selected_hero_id = &mut state.selected_hero_id;
+    let selected_spirit_beast_id = &mut state.selected_spirit_beast_id;
     let selected_for_scene = *selected_node;
     let mut dispatch_request = None;
+    let mut return_to_city = false;
+    let mut open_screen = None;
+    let mut open_mailbox = false;
+    let mut toggle_chat = false;
     draw_scene_with_sidebar(
         ui,
         |scene_ui, rect| {
@@ -527,6 +1401,27 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
                 map.as_ref(),
                 selected_for_scene,
             );
+            let city_button_rect = egui::Rect::from_min_size(
+                egui::pos2(rect.right() - 76.0, rect.bottom() - 76.0),
+                egui::vec2(60.0, 60.0),
+            );
+            if scene_ui
+                .put(
+                    city_button_rect,
+                    egui::Button::new(egui::RichText::new("🏯").size(28.0))
+                        .fill(Color32::from_rgb(236, 194, 119))
+                        .stroke(egui::Stroke::new(2.0, Color32::from_rgb(92, 63, 42)))
+                        .corner_radius(egui::CornerRadius::same(30)),
+                )
+                .on_hover_text("Trở về thành")
+                .clicked()
+            {
+                return_to_city = true;
+            }
+            if draw_mailbox_button(scene_ui, rect) {
+                open_mailbox = true;
+            }
+            (open_screen, toggle_chat) = draw_bottom_game_controls(scene_ui, rect);
         },
         |panel_ui| {
             panel_ui.heading("Khám phá");
@@ -536,14 +1431,16 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
                 for node in nodes.iter().take(12) {
                     let id = node["id"].as_i64().unwrap_or_default();
                     let is_beast = node["node_type"].as_str() == Some("BEAST");
+                    let level = node["level"].as_i64().unwrap_or_default();
                     let name = if is_beast {
-                        format!("Yêu thú cấp {}", node["level"].as_i64().unwrap_or_default())
+                        format!("Yêu thú cấp {level}")
                     } else {
-                        match node["resource_type"].as_str().unwrap_or("") {
-                            "QUANG_THIET" => "Mỏ quặng thiết".into(),
-                            "LINH_THACH" => "Mỏ linh thạch".into(),
-                            _ => "Mỏ tài nguyên".into(),
-                        }
+                        let resource_name = match node["resource_type"].as_str().unwrap_or("") {
+                            "QUANG_THIET" => "Mỏ quặng thiết",
+                            "LINH_THACH" => "Mỏ linh thạch",
+                            _ => "Mỏ tài nguyên",
+                        };
+                        format!("{resource_name} · cấp {level}")
                     };
                     let available = node["is_available"].as_bool() == Some(true);
                     let color = if is_beast {
@@ -564,9 +1461,10 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
                         *selected_node = Some(id);
                     }
                     panel_ui.small(format!(
-                        "Tọa độ ({}, {})",
+                        "Tọa độ ({}, {}) · Trữ lượng {:.0}",
                         node["x"].as_i64().unwrap_or_default(),
-                        node["y"].as_i64().unwrap_or_default()
+                        node["y"].as_i64().unwrap_or_default(),
+                        node["available_amount"].as_f64().unwrap_or_default()
                     ));
                 }
             } else {
@@ -574,6 +1472,15 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
             }
             panel_ui.separator();
             panel_ui.heading("Gửi quân");
+            let heroes = state.heroes.clone();
+            let spirit_beasts = state.spirit_beasts.clone();
+            draw_companion_selectors(
+                panel_ui,
+                selected_hero_id,
+                selected_spirit_beast_id,
+                heroes.as_ref(),
+                spirit_beasts.as_ref(),
+            );
             let selected_available_node = map
                 .as_ref()
                 .and_then(|value| value["nodes"].as_array())
@@ -589,6 +1496,13 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
                     node["x"].as_i64().unwrap_or_default(),
                     node["y"].as_i64().unwrap_or_default()
                 ));
+                if node["node_type"].as_str() == Some("MINE") {
+                    panel_ui.label(format!(
+                        "Mỏ cấp {} · trữ lượng còn {:.0} · tự thu tối đa theo sức chứa đội quân",
+                        node["level"].as_i64().unwrap_or_default(),
+                        node["available_amount"].as_f64().unwrap_or_default()
+                    ));
+                }
                 for (index, label) in ["Kiếm tu", "Pháp tu", "Thể tu"].into_iter().enumerate()
                 {
                     panel_ui.add(
@@ -603,6 +1517,8 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
                     } else if let Some(node_id) = selected_node {
                         dispatch_request = Some(serde_json::json!({
                             "node_id": node_id,
+                            "hero_id": selected_hero_id,
+                            "spirit_beast_id": selected_spirit_beast_id,
                             "units": {
                                 "SWORD_TU": dispatch_units[0],
                                 "SPELL_TU": dispatch_units[1],
@@ -616,6 +1532,18 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
             }
         },
     );
+    if return_to_city {
+        state.screen = GameScreen::City;
+    }
+    if let Some(screen) = open_screen {
+        activate_game_screen(state, api, screen);
+    }
+    if open_mailbox {
+        activate_game_screen(state, api, GameScreen::Mailbox);
+    }
+    if toggle_chat {
+        toggle_global_chat(state);
+    }
     if let Some(body) = dispatch_request {
         post_json(
             state,
@@ -623,7 +1551,13 @@ fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChann
             "/api/expeditions",
             body,
             "Đã gửi quân đi hành quân.",
-            &["/api/expeditions", "/api/armies", "/api/map"],
+            &[
+                "/api/expeditions",
+                "/api/armies",
+                "/api/map",
+                "/api/heroes",
+                "/api/spirit-beasts",
+            ],
         );
     }
 }
@@ -660,6 +1594,17 @@ fn draw_army_screen(ui: &mut egui::Ui, state: &DashboardState) {
         });
     } else {
         ui.label("Đang tải quân đội...");
+    }
+    if let Some(wounded) = state
+        .armies
+        .as_ref()
+        .and_then(|value| value["wounded_units"].as_array())
+    {
+        let wounded_count: i64 = wounded
+            .iter()
+            .filter_map(|unit| unit["wounded_count"].as_i64())
+            .sum();
+        ui.label(format!("Quân đang bị thương: {wounded_count}"));
     }
 }
 
@@ -698,6 +1643,14 @@ fn draw_expeditions_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &
                                     expedition["target"]["y"].as_i64().unwrap_or_default()
                                 ));
                                 ui.label(format!("Trạng thái: {status}"));
+                                if mission == "Thu thập tài nguyên" {
+                                    ui.label(format!(
+                                        "Thời gian đào: {} giây",
+                                        expedition["activity_duration_seconds"]
+                                            .as_i64()
+                                            .unwrap_or_default()
+                                    ));
+                                }
                                 if let Some(resource_type) = expedition["resource_type"].as_str() {
                                     ui.label(format!(
                                         "Phần thưởng: {} {}",
@@ -736,7 +1689,15 @@ fn draw_expeditions_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &
             api,
             &format!("/api/expeditions/{expedition_id}/claim"),
             "Đã nhận kết quả hành quân.",
-            &["/api/expeditions", "/api/armies", "/api/me"],
+            &[
+                "/api/expeditions",
+                "/api/armies",
+                "/api/me",
+                "/api/heroes",
+                "/api/spirit-beasts",
+                "/api/inventory",
+                "/api/mail",
+            ],
         );
     }
 }
@@ -863,28 +1824,88 @@ fn draw_market_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiCh
 }
 
 fn draw_training_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
-    ui.heading("Huấn luyện quân");
-    ui.label("Chi phí và thời gian do máy chủ tính; giới hạn 100 quân mỗi đợt.");
+    let (hall_name, unit_name, symbol) = match state.training_unit_type.as_str() {
+        "SPELL_TU" => ("Pháp Các", "Pháp tu", "✦"),
+        "BODY_TU" => ("Thể Tu Đường", "Thể tu", "◈"),
+        _ => ("Kiếm Các", "Kiếm tu", "⚔"),
+    };
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| {
+            ui.heading(
+                egui::RichText::new(format!("{hall_name} · Thao trường"))
+                    .color(Color32::from_rgb(244, 208, 126)),
+            );
+            ui.label(format!("Khu vực này chỉ huấn luyện {unit_name}."));
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.button("← Trở về thành").clicked() {
+                state.training_building_id = None;
+                state.screen = GameScreen::City;
+            }
+        });
+    });
     ui.add_space(8.0);
 
     let mut start_training = false;
     egui::Frame::new()
-        .fill(Color32::from_rgb(25, 39, 49))
-        .corner_radius(egui::CornerRadius::same(10))
-        .inner_margin(egui::Margin::same(12))
+        .fill(Color32::from_rgb(23, 34, 48))
+        .stroke(egui::Stroke::new(
+            1.0,
+            Color32::from_rgba_unmultiplied(224, 181, 101, 135),
+        ))
+        .corner_radius(egui::CornerRadius::same(12))
+        .inner_margin(egui::Margin::same(16))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut state.training_unit_type, "SWORD_TU".into(), "Kiếm tu");
-                ui.selectable_value(&mut state.training_unit_type, "SPELL_TU".into(), "Pháp tu");
-                ui.selectable_value(&mut state.training_unit_type, "BODY_TU".into(), "Thể tu");
-                ui.add(
-                    egui::DragValue::new(&mut state.training_count)
-                        .range(1..=100)
-                        .prefix("Số lượng: "),
-                );
-                if ui.button("Bắt đầu huấn luyện").clicked() {
-                    start_training = true;
-                }
+                ui.vertical(|ui| {
+                    ui.label(
+                        egui::RichText::new("KHU VỰC HUẤN LUYỆN")
+                            .strong()
+                            .size(14.0),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(symbol)
+                                .size(32.0)
+                                .color(Color32::from_rgb(245, 201, 121)),
+                        );
+                        ui.vertical(|ui| {
+                            ui.label(hall_name);
+                            ui.heading(unit_name);
+                        });
+                    });
+                });
+                ui.separator();
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new("SỐ LƯỢNG").strong().size(14.0));
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("−").clicked() {
+                            state.training_count = (state.training_count - 1).max(1);
+                        }
+                        ui.add(
+                            egui::DragValue::new(&mut state.training_count)
+                                .range(1..=100)
+                                .speed(1.0),
+                        );
+                        if ui.button("+").clicked() {
+                            state.training_count = (state.training_count + 1).min(100);
+                        }
+                    });
+                    ui.small("Mỗi đợt: 1–100 quân");
+                    ui.add_space(4.0);
+                    if ui
+                        .add_enabled(
+                            state.pending_requests == 0,
+                            egui::Button::new("Bắt đầu huấn luyện")
+                                .fill(Color32::from_rgb(228, 185, 108)),
+                        )
+                        .clicked()
+                    {
+                        start_training = true;
+                    }
+                });
             });
         });
 
@@ -894,51 +1915,102 @@ fn draw_training_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &Api
         .and_then(|value| value["training"].as_array())
         .cloned();
     let mut claim_id = None;
-    if let Some(jobs) = training_jobs {
-        for job in jobs {
-            let Some(id) = job["id"].as_i64() else {
-                continue;
-            };
-            let can_claim = job["can_claim"].as_bool() == Some(true);
-            egui::Frame::new()
-                .fill(Color32::from_rgb(25, 39, 49))
-                .corner_radius(egui::CornerRadius::same(8))
-                .inner_margin(egui::Margin::same(10))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(format!(
-                            "{} × {}",
-                            job["display_name"].as_str().unwrap_or("Tu sĩ"),
-                            job["unit_count"].as_i64().unwrap_or_default()
-                        ));
-                        ui.label(format!(
-                            "Hoàn tất: {}",
-                            job["finish_at"].as_str().unwrap_or("—")
-                        ));
-                        if can_claim && ui.button("Nhận quân").clicked() {
-                            claim_id = Some(id);
-                        } else if !can_claim {
-                            ui.label(job["status"].as_str().unwrap_or("Đang huấn luyện"));
-                        }
-                    });
+    egui::Frame::new()
+        .fill(Color32::from_rgb(20, 30, 43))
+        .corner_radius(egui::CornerRadius::same(10))
+        .inner_margin(egui::Margin::same(14))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading("Hàng đợi thao trường");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.small("Kết quả và trạng thái lấy từ máy chủ");
                 });
-        }
-    } else {
-        ui.label("Đang tải hàng đợi huấn luyện...");
-    }
+            });
+            ui.separator();
+            if let Some(jobs) = training_jobs {
+                if jobs.is_empty() {
+                    ui.label("Chưa có đợt huấn luyện nào.");
+                } else {
+                    egui::ScrollArea::vertical()
+                        .max_height(ui.available_height().max(120.0))
+                        .show(ui, |ui| {
+                            for job in jobs {
+                                let Some(id) = job["id"].as_i64() else {
+                                    continue;
+                                };
+                                let can_claim = job["can_claim"].as_bool() == Some(true);
+                                egui::Frame::new()
+                                    .fill(Color32::from_rgb(31, 44, 58))
+                                    .corner_radius(egui::CornerRadius::same(8))
+                                    .inner_margin(egui::Margin::same(10))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                egui::RichText::new("⚔")
+                                                    .size(22.0)
+                                                    .color(Color32::from_rgb(236, 194, 119)),
+                                            );
+                                            ui.vertical(|ui| {
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "{} × {}",
+                                                        job["display_name"]
+                                                            .as_str()
+                                                            .unwrap_or("Tu sĩ"),
+                                                        job["unit_count"]
+                                                            .as_i64()
+                                                            .unwrap_or_default()
+                                                    ))
+                                                    .strong(),
+                                                );
+                                                ui.small(format!(
+                                                    "Hoàn tất: {}",
+                                                    job["finish_at"].as_str().unwrap_or("—")
+                                                ));
+                                            });
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    if can_claim {
+                                                        if ui.button("Nhận quân").clicked() {
+                                                            claim_id = Some(id);
+                                                        }
+                                                    } else {
+                                                        ui.label(
+                                                            job["status"]
+                                                                .as_str()
+                                                                .unwrap_or("Đang huấn luyện"),
+                                                        );
+                                                    }
+                                                },
+                                            );
+                                        });
+                                    });
+                            }
+                        });
+                }
+            } else {
+                ui.label("Đang tải hàng đợi huấn luyện...");
+            }
+        });
 
     if start_training {
-        post_json(
-            state,
-            api,
-            "/api/training",
-            serde_json::json!({
-                "unit_type": state.training_unit_type,
-                "unit_count": state.training_count
-            }),
-            "Đã bắt đầu huấn luyện.",
-            &["/api/training", "/api/me"],
-        );
+        if let Some(building_id) = state.training_building_id {
+            post_json(
+                state,
+                api,
+                "/api/training",
+                serde_json::json!({
+                    "building_id": building_id,
+                    "unit_type": state.training_unit_type,
+                    "unit_count": state.training_count
+                }),
+                "Đã bắt đầu huấn luyện.",
+                &["/api/training", "/api/me"],
+            );
+        } else {
+            state.status = "Chưa chọn nhà huấn luyện. Hãy mở lại từ thành trì.".into();
+        }
     } else if let Some(training_id) = claim_id {
         post_empty(
             state,
@@ -950,6 +2022,221 @@ fn draw_training_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &Api
     }
 }
 
+fn draw_research_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| {
+            ui.heading(
+                egui::RichText::new("Tàng Kinh Các").color(Color32::from_rgb(224, 197, 255)),
+            );
+            ui.label("Nghiên cứu Khai Thác và Cường Binh; hiệu ứng do máy chủ áp dụng.");
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.button("← Trở về thành").clicked() {
+                state.screen = GameScreen::City;
+            }
+        });
+    });
+    ui.add_space(8.0);
+
+    let researches = state
+        .research
+        .as_ref()
+        .and_then(|value| value["research"].as_array())
+        .cloned();
+    let queue = state
+        .research
+        .as_ref()
+        .and_then(|value| value["queue"].as_array())
+        .cloned();
+    let has_active_research = queue
+        .as_ref()
+        .map(|items| {
+            items
+                .iter()
+                .any(|item| item["status"].as_str() == Some("IN_PROGRESS"))
+        })
+        .unwrap_or(true);
+    let selected_research = researches.as_ref().and_then(|items| {
+        items
+            .iter()
+            .find(|item| item["research_type"].as_str() == Some(&state.research_type))
+            .cloned()
+    });
+    let mut start_research = false;
+    let mut claim_id = None;
+
+    ui.horizontal(|ui| {
+        egui::Frame::new()
+            .fill(Color32::from_rgb(22, 32, 46))
+            .stroke(egui::Stroke::new(
+                1.0,
+                Color32::from_rgba_unmultiplied(204, 174, 241, 130),
+            ))
+            .corner_radius(egui::CornerRadius::same(10))
+            .inner_margin(egui::Margin::same(14))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width() * 0.58);
+                ui.heading("Chọn lĩnh vực");
+                ui.add_space(8.0);
+                if let Some(researches) = researches.as_ref() {
+                    ui.horizontal_wrapped(|ui| {
+                        for item in researches {
+                            let Some(code) = item["research_type"].as_str() else {
+                                continue;
+                            };
+                            let name = item["display_name"].as_str().unwrap_or("Nghiên cứu");
+                            let selected = state.research_type == code;
+                            let button = egui::Button::new(
+                                egui::RichText::new(format!(
+                                    "{name}\nCấp {} · +{}%",
+                                    item["level"].as_i64().unwrap_or_default(),
+                                    item["bonus_percent"].as_i64().unwrap_or_default()
+                                ))
+                                .strong()
+                                .color(if selected {
+                                    Color32::from_rgb(255, 227, 181)
+                                } else {
+                                    Color32::from_rgb(224, 222, 232)
+                                }),
+                            )
+                            .fill(if selected {
+                                Color32::from_rgb(91, 67, 109)
+                            } else {
+                                Color32::from_rgb(35, 48, 65)
+                            });
+                            if ui.add_sized(egui::vec2(176.0, 68.0), button).clicked() {
+                                state.research_type = code.to_string();
+                            }
+                        }
+                    });
+                } else {
+                    ui.label("Đang tải dữ liệu nghiên cứu...");
+                }
+
+                ui.separator();
+                if let Some(item) = selected_research.as_ref() {
+                    let code = item["research_type"].as_str().unwrap_or("");
+                    let effect = match code {
+                        "GATHERING" => "Tăng sức chứa thu thập tài nguyên",
+                        "MILITARY" => "Tăng sức mạnh của cả ba loại quân",
+                        _ => "Hiệu ứng nghiên cứu",
+                    };
+                    ui.label(egui::RichText::new(effect).strong());
+                    let level = item["level"].as_i64().unwrap_or_default();
+                    let max_level = item["max_level"].as_i64().unwrap_or_default();
+                    ui.label(format!(
+                        "Cấp hiện tại: {level}/{max_level} · Hiệu quả hiện tại: +{}%",
+                        item["bonus_percent"].as_i64().unwrap_or_default()
+                    ));
+
+                    if let Some(next_level) = item["next_level"].as_i64() {
+                        ui.add_space(4.0);
+                        ui.label(format!("Nâng lên cấp {next_level} cần:"));
+                        if let Some(costs) = item["next_cost"].as_array() {
+                            ui.horizontal_wrapped(|ui| {
+                                for cost in costs {
+                                    if let Some(resource_type) = cost["type"].as_str() {
+                                        ui.label(format!(
+                                            "{} {}",
+                                            format_amount(
+                                                cost["amount"].as_f64().unwrap_or_default()
+                                            ),
+                                            resource_label(resource_type)
+                                        ));
+                                    }
+                                }
+                            });
+                        }
+                        ui.label(format!(
+                            "Thời gian: {} giây",
+                            item["next_duration_seconds"].as_i64().unwrap_or_default()
+                        ));
+                        if ui
+                            .add_enabled(
+                                !has_active_research && state.pending_requests == 0,
+                                egui::Button::new("Bắt đầu nghiên cứu")
+                                    .fill(Color32::from_rgb(187, 145, 210)),
+                            )
+                            .clicked()
+                        {
+                            start_research = true;
+                        }
+                    } else {
+                        ui.label("Đã đạt cấp nghiên cứu tối đa.");
+                    }
+                }
+            });
+
+        egui::Frame::new()
+            .fill(Color32::from_rgb(20, 30, 43))
+            .corner_radius(egui::CornerRadius::same(10))
+            .inner_margin(egui::Margin::same(14))
+            .show(ui, |ui| {
+                ui.heading("Hàng đợi nghiên cứu");
+                ui.add_space(8.0);
+                if let Some(queue) = queue.as_ref() {
+                    if queue.is_empty() {
+                        ui.label("Chưa có nghiên cứu nào.");
+                    } else {
+                        for job in queue {
+                            let Some(id) = job["id"].as_i64() else {
+                                continue;
+                            };
+                            egui::Frame::new()
+                                .fill(Color32::from_rgb(32, 44, 58))
+                                .corner_radius(egui::CornerRadius::same(8))
+                                .inner_margin(egui::Margin::same(10))
+                                .show(ui, |ui| {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "{} · Cấp {}",
+                                            job["display_name"].as_str().unwrap_or("Nghiên cứu"),
+                                            job["target_level"].as_i64().unwrap_or_default()
+                                        ))
+                                        .strong(),
+                                    );
+                                    ui.small(format!(
+                                        "Hoàn tất: {}",
+                                        job["finish_at"].as_str().unwrap_or("—")
+                                    ));
+                                    if job["can_claim"].as_bool() == Some(true) {
+                                        if ui.button("Nhận nghiên cứu").clicked() {
+                                            claim_id = Some(id);
+                                        }
+                                    } else {
+                                        ui.label(
+                                            job["status"].as_str().unwrap_or("Đang nghiên cứu"),
+                                        );
+                                    }
+                                });
+                        }
+                    }
+                } else {
+                    ui.label("Đang tải hàng đợi...");
+                }
+            });
+    });
+
+    if start_research {
+        post_json(
+            state,
+            api,
+            "/api/research",
+            serde_json::json!({ "research_type": state.research_type }),
+            "Đã bắt đầu nghiên cứu.",
+            &["/api/research", "/api/me"],
+        );
+    } else if let Some(research_id) = claim_id {
+        post_empty(
+            state,
+            api,
+            &format!("/api/research/{research_id}/claim"),
+            "Đã hoàn tất nghiên cứu.",
+            &["/api/research"],
+        );
+    }
+}
+
 fn draw_scene_with_sidebar(
     ui: &mut egui::Ui,
     draw_scene: impl FnOnce(&mut egui::Ui, egui::Rect),
@@ -957,25 +2244,55 @@ fn draw_scene_with_sidebar(
 ) {
     let available = ui.available_size();
     let sidebar_width = 285.0_f32.min((available.x * 0.42).max(220.0));
-    let scene_width = (available.x - sidebar_width - 10.0).max(320.0);
     let height = available.y.max(360.0);
 
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(scene_width, height),
-            egui::Layout::top_down(egui::Align::Min),
-            |scene_ui| {
-                let (rect, _) = scene_ui
-                    .allocate_exact_size(egui::vec2(scene_width, height), egui::Sense::hover());
-                draw_scene(scene_ui, rect);
-            },
-        );
-        egui::Frame::new()
-            .fill(Color32::from_rgb(20, 33, 42))
-            .corner_radius(egui::CornerRadius::same(10))
-            .inner_margin(egui::Margin::same(12))
-            .show(ui, draw_sidebar);
-    });
+    if available.x < 720.0 {
+        let scene_height = available.y.clamp(240.0, 360.0);
+        let sidebar_height = (available.y - scene_height - 8.0).max(160.0);
+        ui.vertical(|ui| {
+            let (rect, _) = ui.allocate_exact_size(
+                egui::vec2(available.x.max(1.0), scene_height),
+                egui::Sense::hover(),
+            );
+            draw_scene(ui, rect);
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical()
+                .max_height(sidebar_height)
+                .show(ui, |ui| {
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(20, 33, 42))
+                        .corner_radius(egui::CornerRadius::same(10))
+                        .inner_margin(egui::Margin::same(12))
+                        .show(ui, |panel_ui| {
+                            panel_ui.with_layout(
+                                egui::Layout::top_down(egui::Align::Min),
+                                draw_sidebar,
+                            );
+                        });
+                });
+        });
+    } else {
+        let scene_width = (available.x - sidebar_width - 10.0).max(320.0);
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(scene_width, height),
+                egui::Layout::top_down(egui::Align::Min),
+                |scene_ui| {
+                    let (rect, _) = scene_ui
+                        .allocate_exact_size(egui::vec2(scene_width, height), egui::Sense::hover());
+                    draw_scene(scene_ui, rect);
+                },
+            );
+            egui::Frame::new()
+                .fill(Color32::from_rgb(20, 33, 42))
+                .corner_radius(egui::CornerRadius::same(10))
+                .inner_margin(egui::Margin::same(12))
+                .show(ui, |panel_ui| {
+                    panel_ui.set_min_height(height);
+                    panel_ui.with_layout(egui::Layout::top_down(egui::Align::Min), draw_sidebar);
+                });
+        });
+    }
 }
 
 fn paint_city(painter: egui::Painter, rect: egui::Rect) {
@@ -1076,9 +2393,7 @@ fn paint_city(painter: egui::Painter, rect: egui::Rect) {
         h * 0.24,
     );
 
-    let tile_w = (w / 8.5).min(h / 5.3).max(30.0);
-    let tile_h = tile_w * 0.48;
-    let origin = egui::pos2(rect.center().x, rect.top() + h * 0.20);
+    let (tile_w, tile_h, origin) = city_grid_layout(rect);
     for y in 0..9 {
         for x in 0..9 {
             let center = iso_center(origin, tile_w, tile_h, x, y);
@@ -1128,8 +2443,11 @@ fn paint_city(painter: egui::Painter, rect: egui::Rect) {
         (1, 4, "Mộc Viên", 0.70, Color32::from_rgb(77, 112, 88)),
         (4, 4, "Tông Môn", 1.40, Color32::from_rgb(92, 82, 139)),
         (2, 6, "Pháp Các", 0.80, Color32::from_rgb(103, 82, 141)),
+        (3, 1, "Chiêu Mộ", 0.76, Color32::from_rgb(171, 119, 62)),
+        (7, 1, "Tàng Kinh Các", 0.77, Color32::from_rgb(123, 94, 151)),
         (7, 4, "Tàng Bảo", 0.75, Color32::from_rgb(155, 110, 67)),
         (6, 6, "Thể Tu Đường", 0.84, Color32::from_rgb(151, 74, 65)),
+        (5, 7, "Bệnh Viện", 0.78, Color32::from_rgb(104, 139, 121)),
     ] {
         paint_pagoda(
             &painter,
@@ -1197,7 +2515,6 @@ fn paint_farm_rows(painter: &egui::Painter, center: egui::Pos2, tile_w: f32, til
             [
                 egui::pos2(center.x - tile_w * 0.19, y + tile_h * 0.12),
                 egui::pos2(center.x, y - tile_h * 0.12),
-                // A short second segment keeps the crop rows aligned to the isometric tile.
             ],
             egui::Stroke::new(2.0, Color32::from_rgb(205, 190, 111)),
         );
@@ -1629,6 +2946,9 @@ fn building_label(building_type: &str) -> &str {
         "SWORD_HALL" => "Kiếm Các",
         "SPELL_HALL" => "Pháp Các",
         "BODY_HALL" => "Thể Tu Đường",
+        "RESEARCH_HALL" => "Tàng Kinh Các",
+        "RECRUITMENT_TOWER" => "Tòa Chiêu Mộ",
+        "HOSPITAL" => "Bệnh Viện",
         "WAREHOUSE" => "Tàng Bảo Các",
         "MARKET" => "Giao Dịch Phường",
         _ => building_type,
@@ -1675,6 +2995,11 @@ fn request_game_data(state: &mut DashboardState, api: &ApiChannels) {
         "/api/expeditions",
         "/api/market",
         "/api/training",
+        "/api/research",
+        "/api/heroes",
+        "/api/spirit-beasts",
+        "/api/inventory",
+        "/api/mail",
     ] {
         enqueue_get(state, api, path);
     }
@@ -1795,6 +3120,12 @@ fn handle_response(response: ApiResponse, state: &mut DashboardState, api: &ApiC
                             "/api/expeditions" => state.expeditions = Some(value.clone()),
                             "/api/market" => state.market = Some(value.clone()),
                             "/api/training" => state.training = Some(value.clone()),
+                            "/api/research" => state.research = Some(value.clone()),
+                            "/api/heroes" => state.heroes = Some(value.clone()),
+                            "/api/spirit-beasts" => state.spirit_beasts = Some(value.clone()),
+                            "/api/inventory" => state.inventory = Some(value.clone()),
+                            "/api/chat" => state.chat = Some(value.clone()),
+                            "/api/mail" => state.mailbox = Some(value.clone()),
                             _ => {}
                         }
                         state.response_text = format_json_value(&value);
