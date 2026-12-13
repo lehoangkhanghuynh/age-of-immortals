@@ -76,7 +76,8 @@ age-of-immortals/
     └── AgeOfImmortals/        # Bevy desktop client với giao diện game 2D thử nghiệm
         ├── Cargo.toml
         ├── Assets/
-        │   └── world/         # Sprite runtime và scene_mockup.webp
+        │   ├── city_hotspots.json # Vùng bấm và vầng sáng của cảnh thành
+        │   └── world/         # city_bg.png, lớp mây, glow/spark và sprite runtime
         ├── assets_src/
         │   └── svg/           # Nguồn SVG
         ├── preview/
@@ -147,7 +148,7 @@ cd client/AgeOfImmortals
 cargo run
 ```
 
-Nhập API URL (mặc định `http://localhost:8080`) trong cửa sổ Bevy. Sau khi đăng nhập, client hiển thị giao diện 2D phong cách tiên hiệp; cảnh thành dùng ảnh runtime `client/AgeOfImmortals/Assets/world/scene_mockup.webp`. Bản tham khảo và ảnh tổng quan sprite nằm trong `client/AgeOfImmortals/preview/`; khi cập nhật mockup, đồng bộ ảnh vào thư mục runtime `Assets/world/`. SVG gốc nằm trong `client/AgeOfImmortals/assets_src/svg/`, sprite PNG runtime trong `Assets/world/`. Bấm Kiếm Các, Pháp Các hoặc Thể Tu Đường để mở nơi chỉ huấn luyện đúng loại quân tương ứng; server cũng xác thực nhà và loại quân. Bấm Tàng Kinh Các để mở bảng nghiên cứu, Bệnh Viện để xem quân bị thương, hoặc nút thư ở góc dưới bên phải để mở Hộp Thư. Nút quả địa cầu ở góc dưới bên phải cảnh thành để xem bản đồ thế giới; nút hình thành ở cùng vị trí trên bản đồ sẽ đưa bạn về thành. Đây vẫn là đồ họa prototype. Client hỗ trợ đăng ký/đăng nhập và các thao tác nâng cấp, hành quân, huấn luyện, nghiên cứu, giao dịch qua API; yêu cầu HTTP chạy trên worker riêng và token chỉ được giữ trong bộ nhớ. Xem thêm [client/AgeOfImmortals/README.md](./client/AgeOfImmortals/README.md).
+Nhập API URL (mặc định `http://localhost:8080`) trong cửa sổ Bevy. Sau khi đăng nhập, client hiển thị giao diện 2D phong cách tiên hiệp; cảnh thành dùng ảnh nền `client/AgeOfImmortals/Assets/world/city_bg.png` cùng mây trôi, vầng sáng và hạt sáng, có thể kéo chuột và lăn chuột để di chuyển/phóng to; vùng bấm công trình cấu hình trong `client/AgeOfImmortals/Assets/city_hotspots.json`. SVG gốc nằm trong `client/AgeOfImmortals/assets_src/svg/`, sprite PNG runtime trong `Assets/world/`. Bấm Kiếm Các, Pháp Các hoặc Thể Tu Đường để mở nơi chỉ huấn luyện đúng loại quân tương ứng; server cũng xác thực nhà và loại quân. Bấm Tàng Kinh Các để mở bảng nghiên cứu, Bệnh Viện để xem quân bị thương, hoặc nút thư ở góc dưới bên phải để mở Hộp Thư. Nút quả địa cầu ở góc dưới bên phải cảnh thành để xem bản đồ thế giới; nút hình thành ở cùng vị trí trên bản đồ sẽ đưa bạn về thành. Đây vẫn là đồ họa prototype. Client hỗ trợ đăng ký/đăng nhập và các thao tác nâng cấp, hành quân, huấn luyện, nghiên cứu, giao dịch qua API; yêu cầu HTTP chạy trên worker riêng và token chỉ được giữ trong bộ nhớ. Xem thêm [client/AgeOfImmortals/README.md](./client/AgeOfImmortals/README.md).
 
 ### Lệnh thường dùng
 
@@ -318,7 +319,7 @@ Khi đăng bán, server khóa tài nguyên và trừ số hàng khỏi kho ngay 
 - [x] Ba nhà huấn luyện theo loại quân và nghiên cứu Khai Thác/Cường Binh có hiệu ứng server
 - [x] Chợ Linh Thú: đăng/hủy tin, mua trọn tin, phí 5% và log giao dịch
 - [x] Bevy client desktop: đăng nhập, thao tác nâng cấp/hành quân/huấn luyện/chợ và giao diện prototype phong cách tiên hiệp
-- [x] Cảnh thành Bevy dùng mockup WebP trong `client/AgeOfImmortals/preview/`, đồng bộ bản runtime trong `Assets/world/`, giữ tỉ lệ ảnh và vùng bấm công trình
+- [x] Cảnh thành Bevy dùng ảnh nền toàn cảnh `Assets/world/city_bg.png` với kéo/zoom, mây trôi, vầng sáng, hạt sáng và vùng bấm trong `Assets/city_hotspots.json`
 - [x] Tướng, Linh thú, Túi trữ vật và chat toàn server; gán đồng hành khi gửi hành quân
 
 ---

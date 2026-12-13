@@ -40,24 +40,6 @@ enum GameScreen {
     Mailbox,
 }
 
-fn city_grid_layout(rect: egui::Rect) -> (f32, f32, egui::Pos2) {
-    let tile_w = (rect.width() / 8.5).min(rect.height() / 5.3).max(30.0);
-    let tile_h = tile_w * 0.48;
-    let origin = egui::pos2(rect.center().x, rect.top() + rect.height() * 0.20);
-    (tile_w, tile_h, origin)
-}
-
-fn city_scene_rect(rect: egui::Rect) -> egui::Rect {
-    let aspect = crate::world::SCENE_MOCKUP_ASPECT_RATIO;
-    let available_aspect = rect.width() / rect.height();
-    let size = if available_aspect > aspect {
-        egui::vec2(rect.height() * aspect, rect.height())
-    } else {
-        egui::vec2(rect.width(), rect.width() / aspect)
-    };
-    egui::Rect::from_center_size(rect.center(), size)
-}
-
 #[derive(Resource)]
 pub struct DashboardState {
     pub base_url: String,
@@ -1132,73 +1114,17 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
     });
 
     let buildings = state.buildings.clone();
-    let mut open_training = None;
+    let mut city_action: Option<String> = None;
     let mut open_world_map = false;
-    let mut open_research = false;
     let mut open_screen = None;
     let mut open_mailbox = false;
     let mut toggle_chat = false;
-    let mut scene_frame = None;
-    let show_vector_fallback = !state.world.visible;
+    let mut world_view = state.world;
+    world_view.visible = false;
     draw_scene_with_sidebar(
         ui,
         |scene_ui, rect| {
-            let scene_rect = city_scene_rect(rect);
-            scene_frame = Some(crate::world::WorldFrame {
-                visible: true,
-                rect_min: Vec2::new(scene_rect.left(), scene_rect.top()),
-                rect_size: Vec2::new(scene_rect.width(), scene_rect.height()),
-            });
-            if show_vector_fallback {
-                paint_city(scene_ui.painter_at(rect), rect);
-            }
-            let hotspot_size = egui::vec2(scene_rect.width() * 0.14, scene_rect.height() * 0.14);
-            let scene_point = |x: f32, y: f32| {
-                egui::pos2(
-                    scene_rect.left() + scene_rect.width() * x,
-                    scene_rect.top() + scene_rect.height() * y,
-                )
-            };
-            for (x, y, name, building_type, unit_type) in [
-                (0.52, 0.67, "Kiếm Các", "SWORD_HALL", "SWORD_TU"),
-                (0.36, 0.57, "Pháp Các", "SPELL_HALL", "SPELL_TU"),
-                (0.75, 0.61, "Thể Tu Đường", "BODY_HALL", "BODY_TU"),
-            ] {
-                let hotspot = egui::Rect::from_center_size(scene_point(x, y), hotspot_size);
-                let response = scene_ui.interact(
-                    hotspot,
-                    egui::Id::new(("training-hall", unit_type)),
-                    egui::Sense::click(),
-                );
-                let clicked = response.clicked();
-                if response.hovered() {
-                    let painter = scene_ui.painter();
-                    painter.rect_filled(
-                        hotspot,
-                        egui::CornerRadius::same(8),
-                        Color32::from_rgba_unmultiplied(255, 219, 154, 28),
-                    );
-                    painter.rect_stroke(
-                        hotspot,
-                        egui::CornerRadius::same(8),
-                        egui::Stroke::new(2.0, Color32::from_rgb(255, 221, 160)),
-                        egui::StrokeKind::Inside,
-                    );
-                }
-                response.on_hover_text(format!("Mở {name} để huấn luyện"));
-                if clicked {
-                    let building_id = buildings
-                        .as_ref()
-                        .and_then(|value| value["buildings"].as_array())
-                        .and_then(|items| {
-                            items
-                                .iter()
-                                .find(|building| building["type"].as_str() == Some(building_type))
-                        })
-                        .and_then(|building| building["id"].as_i64());
-                    open_training = Some((unit_type.to_string(), building_id));
-                }
-            }
+            city_action = draw_city_scene(scene_ui, rect, &mut world_view);
 
             let globe_rect = egui::Rect::from_min_size(
                 egui::pos2(rect.right() - 76.0, rect.bottom() - 76.0),
@@ -1221,87 +1147,6 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
                 open_mailbox = true;
             }
             (open_screen, toggle_chat) = draw_bottom_game_controls(scene_ui, rect);
-
-            let research_hotspot =
-                egui::Rect::from_center_size(scene_point(0.25, 0.27), hotspot_size);
-            let research_response = scene_ui.interact(
-                research_hotspot,
-                egui::Id::new("research-hall"),
-                egui::Sense::click(),
-            );
-            let clicked = research_response.clicked();
-            if research_response.hovered() {
-                let painter = scene_ui.painter();
-                painter.rect_filled(
-                    research_hotspot,
-                    egui::CornerRadius::same(8),
-                    Color32::from_rgba_unmultiplied(174, 151, 240, 32),
-                );
-                painter.rect_stroke(
-                    research_hotspot,
-                    egui::CornerRadius::same(8),
-                    egui::Stroke::new(2.0, Color32::from_rgb(213, 190, 255)),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            research_response.on_hover_text("Mở Tàng Kinh Các để nghiên cứu");
-            if clicked {
-                open_research = true;
-            }
-
-            let recruitment_hotspot =
-                egui::Rect::from_center_size(scene_point(0.90, 0.39), hotspot_size);
-            let recruitment_response = scene_ui.interact(
-                recruitment_hotspot,
-                egui::Id::new("recruitment-tower"),
-                egui::Sense::click(),
-            );
-            let clicked = recruitment_response.clicked();
-            if recruitment_response.hovered() {
-                let painter = scene_ui.painter();
-                painter.rect_filled(
-                    recruitment_hotspot,
-                    egui::CornerRadius::same(8),
-                    Color32::from_rgba_unmultiplied(255, 213, 135, 32),
-                );
-                painter.rect_stroke(
-                    recruitment_hotspot,
-                    egui::CornerRadius::same(8),
-                    egui::Stroke::new(2.0, Color32::from_rgb(255, 213, 135)),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            recruitment_response.on_hover_text("Mở Tòa Chiêu Mộ để chiêu mộ tướng");
-            if clicked {
-                open_screen = Some(GameScreen::Heroes);
-            }
-
-            let hospital_hotspot =
-                egui::Rect::from_center_size(scene_point(0.83, 0.77), hotspot_size);
-            let hospital_response = scene_ui.interact(
-                hospital_hotspot,
-                egui::Id::new("hospital"),
-                egui::Sense::click(),
-            );
-            let clicked = hospital_response.clicked();
-            if hospital_response.hovered() {
-                let painter = scene_ui.painter();
-                painter.rect_filled(
-                    hospital_hotspot,
-                    egui::CornerRadius::same(8),
-                    Color32::from_rgba_unmultiplied(205, 235, 220, 32),
-                );
-                painter.rect_stroke(
-                    hospital_hotspot,
-                    egui::CornerRadius::same(8),
-                    egui::Stroke::new(2.0, Color32::from_rgb(205, 235, 220)),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            hospital_response.on_hover_text("Mở Bệnh Viện xem quân thương tích");
-            if clicked {
-                open_screen = Some(GameScreen::Hospital);
-            }
         },
         |panel_ui| {
             panel_ui.heading("Tông môn");
@@ -1363,25 +1208,15 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
             panel_ui.label("Nhấn Tòa Chiêu Mộ để chiêu mộ tướng.");
             panel_ui.label("Nhấn Bệnh Viện để xem quân bị thương.");
             panel_ui.label("Nút quả địa cầu mở bản đồ thế giới.");
+            panel_ui.label("Kéo chuột để di chuyển cảnh, lăn chuột để phóng to hoặc thu nhỏ.");
         },
     );
-    state.world = scene_frame.unwrap_or_default();
-    match open_training {
-        Some((unit_type, Some(building_id))) => {
-            state.training_unit_type = unit_type;
-            state.training_building_id = Some(building_id);
-            state.screen = GameScreen::Training;
-        }
-        Some((_, None)) => {
-            state.status = "Không tìm thấy nhà huấn luyện của thành. Hãy làm mới dữ liệu.".into();
-        }
-        None => {}
+    state.world = world_view;
+    if let Some(action) = city_action {
+        handle_city_action(state, api, &action);
     }
     if open_world_map {
         state.screen = GameScreen::Map;
-    }
-    if open_research {
-        state.screen = GameScreen::Research;
     }
     if let Some(screen) = open_screen {
         activate_game_screen(state, api, screen);
@@ -1392,6 +1227,189 @@ fn draw_city_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChan
     if toggle_chat {
         toggle_global_chat(state);
     }
+}
+
+/// Lớp tương tác của cảnh thành: kéo/zoom, vùng bấm và bảng tên. Hình nền, mây, vầng sáng do Bevy vẽ
+/// (xem world.rs); vùng bấm đọc từ `Assets/city_hotspots.json`. Trả về `action` của vùng vừa được bấm.
+fn draw_city_scene(
+    scene_ui: &mut egui::Ui,
+    rect: egui::Rect,
+    view: &mut crate::world::WorldFrame,
+) -> Option<String> {
+    view.visible = true;
+    view.rect_min = Vec2::new(rect.min.x, rect.min.y);
+    view.rect_size = Vec2::new(rect.width(), rect.height());
+
+    // Kéo để di chuyển, lăn chuột hoặc chụm hai ngón để zoom.
+    let pan = scene_ui.interact(
+        rect,
+        egui::Id::new("city-pan"),
+        egui::Sense::click_and_drag(),
+    );
+    if pan.dragged() {
+        let delta = pan.drag_delta();
+        view.pan_by_screen(delta.x, delta.y);
+    }
+    if pan.hovered() {
+        let scroll = scene_ui.input(|input| input.smooth_scroll_delta.y);
+        let pinch = scene_ui.input(|input| input.zoom_delta());
+        let factor = (1.0 + scroll * 0.0015) * pinch;
+        if (factor - 1.0).abs() > 0.0001 {
+            let pointer = scene_ui
+                .input(|input| input.pointer.hover_pos())
+                .unwrap_or(rect.center());
+            view.zoom_at(factor, Vec2::new(pointer.x, pointer.y));
+        }
+    }
+    view.clamp();
+
+    let scale = view.scale();
+    let painter = scene_ui.painter().with_clip_rect(rect);
+    let mut clicked_action = None;
+
+    for spot in crate::world::city_config().hotspots.iter() {
+        let center = view.uv_to_screen(spot.u, spot.v);
+        let size = egui::vec2(
+            spot.w * crate::world::IMG_W * scale,
+            spot.h * crate::world::IMG_H * scale,
+        );
+        let hotspot = egui::Rect::from_center_size(egui::pos2(center.x, center.y), size);
+        if !rect.intersects(hotspot) {
+            continue;
+        }
+
+        let response = scene_ui.interact(
+            hotspot.intersect(rect),
+            egui::Id::new(("city-hotspot", spot.id.as_str())),
+            egui::Sense::click(),
+        );
+        let hovered = response.hovered();
+        if hovered {
+            scene_ui
+                .ctx()
+                .set_cursor_icon(egui::CursorIcon::PointingHand);
+            painter.rect_filled(
+                hotspot,
+                egui::CornerRadius::same(10),
+                Color32::from_rgba_unmultiplied(255, 226, 150, 26),
+            );
+            painter.rect_stroke(
+                hotspot,
+                egui::CornerRadius::same(10),
+                egui::Stroke::new(2.0, Color32::from_rgb(255, 224, 150)),
+                egui::StrokeKind::Inside,
+            );
+        }
+        if response.clicked() {
+            clicked_action = Some(spot.action.clone());
+        }
+
+        // Bảng tên nằm giữa mép dưới vùng bấm.
+        let galley = painter.layout_no_wrap(
+            spot.label.clone(),
+            egui::FontId::proportional(if hovered { 14.0 } else { 12.5 }),
+            if hovered {
+                Color32::from_rgb(255, 240, 200)
+            } else {
+                Color32::from_rgb(236, 226, 205)
+            },
+        );
+        let plate_size = galley.size() + egui::vec2(14.0, 6.0);
+        let plate = egui::Rect::from_center_size(
+            egui::pos2(
+                hotspot.center().x,
+                hotspot.bottom() - plate_size.y * 0.5 - 2.0,
+            ),
+            plate_size,
+        );
+        painter.rect_filled(
+            plate,
+            egui::CornerRadius::same(6),
+            Color32::from_rgba_unmultiplied(20, 26, 42, if hovered { 235 } else { 190 }),
+        );
+        painter.rect_stroke(
+            plate,
+            egui::CornerRadius::same(6),
+            egui::Stroke::new(
+                1.0,
+                if hovered {
+                    Color32::from_rgb(255, 224, 150)
+                } else {
+                    Color32::from_rgba_unmultiplied(225, 190, 119, 150)
+                },
+            ),
+            egui::StrokeKind::Inside,
+        );
+        painter.galley(
+            egui::pos2(plate.left() + 7.0, plate.top() + 3.0),
+            galley,
+            Color32::WHITE,
+        );
+    }
+
+    clicked_action
+}
+
+/// Xử lý `action` của vùng bấm: "research", "heroes", "hospital", "market", "map", "expeditions",
+/// "train:<UNIT>:<BUILDING>" và "info:<BUILDING>".
+fn handle_city_action(state: &mut DashboardState, api: &ApiChannels, action: &str) {
+    let mut parts = action.split(':');
+    match parts.next().unwrap_or_default() {
+        "research" => state.screen = GameScreen::Research,
+        "map" => state.screen = GameScreen::Map,
+        "market" => state.screen = GameScreen::Market,
+        "expeditions" => state.screen = GameScreen::Expeditions,
+        "heroes" => activate_game_screen(state, api, GameScreen::Heroes),
+        "hospital" => activate_game_screen(state, api, GameScreen::Hospital),
+        "train" => {
+            let unit_type = parts.next().unwrap_or_default().to_string();
+            let building_type = parts.next().unwrap_or_default().to_string();
+            match find_building(state, &building_type) {
+                Some((building_id, _)) => {
+                    state.training_unit_type = unit_type;
+                    state.training_building_id = Some(building_id);
+                    state.screen = GameScreen::Training;
+                }
+                None => {
+                    state.status =
+                        "Không tìm thấy nhà huấn luyện của thành. Hãy làm mới dữ liệu.".into();
+                }
+            }
+        }
+        "info" => {
+            let building_type = parts.next().unwrap_or_default().to_string();
+            state.status = match find_building(state, &building_type) {
+                Some((_, level)) => format!(
+                    "{} · cấp {level}. Nâng cấp ở bảng Tông môn bên phải.",
+                    building_label(&building_type)
+                ),
+                None => format!(
+                    "{}: chưa có dữ liệu, hãy bấm Làm mới.",
+                    building_label(&building_type)
+                ),
+            };
+        }
+        _ => {}
+    }
+}
+
+/// Tìm công trình theo loại trong dữ liệu `/api/buildings`: trả về (id, cấp).
+fn find_building(state: &DashboardState, building_type: &str) -> Option<(i64, i64)> {
+    state
+        .buildings
+        .as_ref()
+        .and_then(|value| value["buildings"].as_array())
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|building| building["type"].as_str() == Some(building_type))
+        })
+        .and_then(|building| {
+            Some((
+                building["id"].as_i64()?,
+                building["level"].as_i64().unwrap_or_default(),
+            ))
+        })
 }
 
 fn draw_map_screen(ui: &mut egui::Ui, state: &mut DashboardState, api: &ApiChannels) {
@@ -2321,192 +2339,6 @@ fn draw_scene_with_sidebar(
     }
 }
 
-fn paint_city(painter: egui::Painter, rect: egui::Rect) {
-    let w = rect.width();
-    let h = rect.height();
-    for band in 0..16 {
-        let t = band as f32 / 15.0;
-        let color = mix_color(
-            Color32::from_rgb(43, 48, 77),
-            Color32::from_rgb(238, 157, 121),
-            t,
-        );
-        let band_rect = egui::Rect::from_min_max(
-            egui::pos2(rect.left(), rect.top() + h * t),
-            egui::pos2(rect.right(), rect.top() + h * (t + 1.0 / 15.0)),
-        );
-        painter.rect_filled(band_rect, egui::CornerRadius::ZERO, color);
-    }
-
-    let sun = egui::pos2(rect.left() + w * 0.79, rect.top() + h * 0.18);
-    painter.circle_filled(
-        sun,
-        h * 0.12,
-        Color32::from_rgba_unmultiplied(255, 215, 151, 34),
-    );
-    painter.circle_filled(sun, h * 0.075, Color32::from_rgb(255, 215, 157));
-    paint_cloud(
-        &painter,
-        egui::pos2(rect.left() + w * 0.23, rect.top() + h * 0.19),
-        h * 0.034,
-    );
-    paint_cloud(
-        &painter,
-        egui::pos2(rect.left() + w * 0.59, rect.top() + h * 0.30),
-        h * 0.025,
-    );
-
-    paint_polygon(
-        &painter,
-        vec![
-            egui::pos2(rect.left(), rect.top() + h * 0.47),
-            egui::pos2(rect.left() + w * 0.11, rect.top() + h * 0.21),
-            egui::pos2(rect.left() + w * 0.23, rect.top() + h * 0.38),
-            egui::pos2(rect.left() + w * 0.38, rect.top() + h * 0.14),
-            egui::pos2(rect.left() + w * 0.56, rect.top() + h * 0.45),
-            egui::pos2(rect.right(), rect.top() + h * 0.27),
-            egui::pos2(rect.right(), rect.top() + h * 0.57),
-            egui::pos2(rect.left(), rect.top() + h * 0.57),
-        ],
-        Color32::from_rgb(120, 106, 126),
-    );
-    paint_polygon(
-        &painter,
-        vec![
-            egui::pos2(rect.left(), rect.top() + h * 0.49),
-            egui::pos2(rect.left() + w * 0.20, rect.top() + h * 0.34),
-            egui::pos2(rect.left() + w * 0.36, rect.top() + h * 0.49),
-            egui::pos2(rect.left() + w * 0.57, rect.top() + h * 0.29),
-            egui::pos2(rect.left() + w * 0.72, rect.top() + h * 0.48),
-            egui::pos2(rect.right(), rect.top() + h * 0.34),
-            egui::pos2(rect.right(), rect.top() + h * 0.62),
-            egui::pos2(rect.left(), rect.top() + h * 0.62),
-        ],
-        Color32::from_rgb(83, 91, 103),
-    );
-    paint_polygon(
-        &painter,
-        vec![
-            egui::pos2(rect.left(), rect.top() + h * 0.56),
-            egui::pos2(rect.left() + w * 0.16, rect.top() + h * 0.43),
-            egui::pos2(rect.left() + w * 0.33, rect.top() + h * 0.59),
-            egui::pos2(rect.left() + w * 0.52, rect.top() + h * 0.43),
-            egui::pos2(rect.left() + w * 0.69, rect.top() + h * 0.58),
-            egui::pos2(rect.right(), rect.top() + h * 0.45),
-            egui::pos2(rect.right(), rect.bottom()),
-            egui::pos2(rect.left(), rect.bottom()),
-        ],
-        Color32::from_rgb(46, 75, 79),
-    );
-
-    let horizon = egui::Rect::from_min_max(
-        egui::pos2(rect.left(), rect.top() + h * 0.52),
-        rect.right_bottom(),
-    );
-    painter.rect_filled(
-        horizon,
-        egui::CornerRadius::ZERO,
-        Color32::from_rgb(50, 93, 78),
-    );
-    paint_waterfall(
-        &painter,
-        egui::pos2(rect.left() + w * 0.23, rect.top() + h * 0.38),
-        h * 0.30,
-    );
-    paint_waterfall(
-        &painter,
-        egui::pos2(rect.left() + w * 0.70, rect.top() + h * 0.39),
-        h * 0.24,
-    );
-
-    let (tile_w, tile_h, origin) = city_grid_layout(rect);
-    for y in 0..9 {
-        for x in 0..9 {
-            let center = iso_center(origin, tile_w, tile_h, x, y);
-            let path = x == 4 || y == 4;
-            let farm = (6..=8).contains(&x) && (0..=2).contains(&y);
-            let base_color = if path {
-                Color32::from_rgb(157, 137, 111)
-            } else if farm {
-                Color32::from_rgb(105, 145, 81)
-            } else if (x + y) % 3 == 0 {
-                Color32::from_rgb(87, 139, 83)
-            } else {
-                Color32::from_rgb(77, 128, 77)
-            };
-            paint_iso_tile(&painter, center, tile_w, tile_h, base_color);
-            if farm {
-                paint_farm_rows(&painter, center, tile_w, tile_h);
-            }
-        }
-    }
-
-    paint_pond(
-        &painter,
-        iso_center(origin, tile_w, tile_h, 1, 1),
-        tile_w * 0.44,
-        tile_h * 0.42,
-    );
-    for (x, y, scale) in [
-        (0, 3, 0.72),
-        (1, 7, 0.78),
-        (8, 4, 0.85),
-        (8, 8, 0.68),
-        (1, 2, 0.66),
-        (7, 7, 0.72),
-        (2, 8, 0.65),
-    ] {
-        paint_tree(
-            &painter,
-            iso_center(origin, tile_w, tile_h, x, y),
-            tile_w * scale,
-        );
-    }
-
-    for (x, y, label, scale, roof) in [
-        (2, 2, "Linh Điền", 0.78, Color32::from_rgb(157, 84, 66)),
-        (6, 2, "Kiếm Các", 0.82, Color32::from_rgb(66, 104, 119)),
-        (1, 4, "Mộc Viên", 0.70, Color32::from_rgb(77, 112, 88)),
-        (4, 4, "Tông Môn", 1.40, Color32::from_rgb(92, 82, 139)),
-        (2, 6, "Pháp Các", 0.80, Color32::from_rgb(103, 82, 141)),
-        (3, 1, "Chiêu Mộ", 0.76, Color32::from_rgb(171, 119, 62)),
-        (7, 1, "Tàng Kinh Các", 0.77, Color32::from_rgb(123, 94, 151)),
-        (7, 4, "Tàng Bảo", 0.75, Color32::from_rgb(155, 110, 67)),
-        (6, 6, "Thể Tu Đường", 0.84, Color32::from_rgb(151, 74, 65)),
-        (5, 7, "Bệnh Viện", 0.78, Color32::from_rgb(104, 139, 121)),
-    ] {
-        paint_pagoda(
-            &painter,
-            iso_center(origin, tile_w, tile_h, x, y),
-            tile_w * scale,
-            label,
-            roof,
-            x == 4 && y == 4,
-        );
-    }
-
-    paint_crystal(
-        &painter,
-        egui::pos2(rect.left() + w * 0.13, rect.top() + h * 0.60),
-        h * 0.045,
-    );
-    painter.rect_filled(
-        egui::Rect::from_min_size(
-            egui::pos2(rect.left() + 14.0, rect.top() + 14.0),
-            egui::vec2(220.0, 30.0),
-        ),
-        egui::CornerRadius::same(8),
-        Color32::from_rgba_unmultiplied(20, 27, 44, 190),
-    );
-    painter.text(
-        egui::pos2(rect.left() + 26.0, rect.top() + 29.0),
-        egui::Align2::LEFT_CENTER,
-        "TIÊN MÔN · LINH KHÍ DỒI DÀO",
-        egui::FontId::proportional(13.0),
-        Color32::from_rgb(250, 226, 179),
-    );
-}
-
 fn paint_iso_tile(
     painter: &egui::Painter,
     center: egui::Pos2,
@@ -2525,51 +2357,6 @@ fn paint_iso_tile(
         color,
         egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(220, 207, 151, 75)),
     ));
-}
-
-fn iso_center(origin: egui::Pos2, tile_w: f32, tile_h: f32, x: i32, y: i32) -> egui::Pos2 {
-    egui::pos2(
-        origin.x + (x - y) as f32 * tile_w * 0.5,
-        origin.y + (x + y) as f32 * tile_h * 0.5,
-    )
-}
-
-fn paint_farm_rows(painter: &egui::Painter, center: egui::Pos2, tile_w: f32, tile_h: f32) {
-    for row in -2..=2 {
-        let y = center.y + row as f32 * tile_h * 0.10;
-        painter.line_segment(
-            [
-                egui::pos2(center.x - tile_w * 0.19, y + tile_h * 0.12),
-                egui::pos2(center.x, y - tile_h * 0.12),
-            ],
-            egui::Stroke::new(2.0, Color32::from_rgb(205, 190, 111)),
-        );
-        painter.circle_filled(
-            egui::pos2(center.x + tile_w * 0.06, y - tile_h * 0.01),
-            2.0,
-            Color32::from_rgb(180, 218, 112),
-        );
-    }
-}
-
-fn paint_pond(painter: &egui::Painter, center: egui::Pos2, width: f32, height: f32) {
-    paint_polygon(
-        painter,
-        vec![
-            egui::pos2(center.x, center.y - height),
-            egui::pos2(center.x + width, center.y),
-            egui::pos2(center.x, center.y + height),
-            egui::pos2(center.x - width, center.y),
-        ],
-        Color32::from_rgb(58, 145, 166),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(center.x - width * 0.45, center.y),
-            egui::pos2(center.x + width * 0.35, center.y - height * 0.1),
-        ],
-        egui::Stroke::new(2.0, Color32::from_rgb(174, 231, 215)),
-    );
 }
 
 fn paint_pagoda(
@@ -2703,63 +2490,6 @@ fn paint_roof(
             egui::pos2(center.x + width * 0.57, center.y + height * 0.02),
         ],
         egui::Stroke::new(2.0, Color32::from_rgb(245, 207, 133)),
-    );
-}
-
-fn paint_tree(painter: &egui::Painter, center: egui::Pos2, scale: f32) {
-    painter.circle_filled(
-        egui::pos2(center.x + scale * 0.05, center.y + scale * 0.24),
-        scale * 0.13,
-        Color32::from_rgb(93, 63, 48),
-    );
-    painter.circle_filled(
-        egui::pos2(center.x, center.y - scale * 0.08),
-        scale * 0.30,
-        Color32::from_rgb(31, 83, 71),
-    );
-    painter.circle_filled(
-        egui::pos2(center.x - scale * 0.17, center.y - scale * 0.02),
-        scale * 0.19,
-        Color32::from_rgb(50, 119, 83),
-    );
-    painter.circle_filled(
-        egui::pos2(center.x + scale * 0.16, center.y - scale * 0.15),
-        scale * 0.18,
-        Color32::from_rgb(81, 148, 97),
-    );
-    painter.circle_filled(
-        egui::pos2(center.x + scale * 0.07, center.y - scale * 0.22),
-        scale * 0.075,
-        Color32::from_rgb(157, 191, 111),
-    );
-}
-
-fn paint_cloud(painter: &egui::Painter, center: egui::Pos2, radius: f32) {
-    let cloud = Color32::from_rgba_unmultiplied(255, 226, 205, 58);
-    painter.circle_filled(center, radius, cloud);
-    painter.circle_filled(
-        egui::pos2(center.x - radius * 0.8, center.y + radius * 0.15),
-        radius * 0.72,
-        cloud,
-    );
-    painter.circle_filled(
-        egui::pos2(center.x + radius * 0.85, center.y + radius * 0.18),
-        radius * 0.78,
-        cloud,
-    );
-}
-
-fn paint_waterfall(painter: &egui::Painter, origin: egui::Pos2, height: f32) {
-    painter.line_segment(
-        [origin, egui::pos2(origin.x + 5.0, origin.y + height)],
-        egui::Stroke::new(7.0, Color32::from_rgba_unmultiplied(125, 214, 224, 170)),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(origin.x + 9.0, origin.y + 4.0),
-            egui::pos2(origin.x + 13.0, origin.y + height * 0.9),
-        ],
-        egui::Stroke::new(2.0, Color32::from_rgba_unmultiplied(217, 240, 223, 180)),
     );
 }
 
