@@ -51,7 +51,8 @@ age-of-immortals/
     └── AgeOfImmortals/        # Bevy desktop client với giao diện game 2D thử nghiệm
         ├── Cargo.toml
         ├── Assets/
-        │   └── world/         # Tài nguyên runtime: sprite PNG và scene_mockup.webp
+        │   ├── city_hotspots.json # Vùng bấm và vầng sáng của cảnh thành (toạ độ 0..1 theo ảnh nền)
+        │   └── world/         # Tài nguyên runtime: city_bg.png, lớp mây, glow/spark và sprite PNG
         ├── assets_src/
         │   └── svg/           # Nguồn SVG của đồ họa
         ├── preview/
@@ -162,7 +163,7 @@ Nghiên cứu có hai nhánh, cấp 0–10: Khai Thác tăng sức chứa thu th
 - [x] Bevy client có nút Tướng/Túi/Linh thú/Chat ở góc dưới trái cả màn thành và bản đồ
 - [x] Thời gian đào theo cấp mỏ và số lượng; săn yêu thú gây thương tích có hồi phục tại Bệnh Viện
 - [x] Hộp thư có danh mục Hệ Thống, Chiến Tích, Thông Báo và Hỗ trợ CSKH trên Bevy client
-- [x] Cảnh thành Bevy dùng mockup WebP toàn cảnh trong `client/AgeOfImmortals/preview/`, đồng bộ bản runtime trong `Assets/world/`, giữ tỉ lệ ảnh và phủ vùng bấm công trình
+- [x] Cảnh thành Bevy dùng ảnh nền toàn cảnh `Assets/world/city_bg.png` với camera kéo/zoom, mây trôi nhiều lớp, vầng sáng và hạt sáng; vùng bấm công trình đặt trong `Assets/city_hotspots.json`
 
 Cập nhật danh sách này khi hoàn thành mỗi mục.
 
